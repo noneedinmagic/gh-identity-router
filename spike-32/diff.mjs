@@ -60,7 +60,7 @@ const entries = [
   E("ident: kind robot", ident({ login: "a", kind: "robot" })), E("ident: kind null", ident({ login: "a", kind: null })), E("ident: kind human", ident({ login: "a", kind: "human" })),
   E("ident: kind absent defaults", ident({ login: "a" })), E("ident: login missing", ident({})), E("ident: login empty", ident({ login: "" })), E("ident: login 5", ident({ login: 5 })),
   E("ident: displayName 5", ident({ login: "a", displayName: 5 })), E("ident: displayName null", ident({ login: "a", displayName: null })),
-  E("ident: footerHost empty kept", ident({ login: "a", footerHost: "" })), E("ident: commitName 5", ident({ login: "a", commitName: 5 })), E("ident: commitEmail 5", ident({ login: "a", commitEmail: 5 })),
+  E("ident: footerHost empty kept", ident({ login: "a", footerHost: "" })), E("ident: footerHost 5", ident({ login: "a", footerHost: 5 })), E("ident: commitName 5", ident({ login: "a", commitName: 5 })), E("ident: commitEmail 5", ident({ login: "a", commitEmail: 5 })),
   E("ident: all fields", ident({ login: "a", displayName: "A", footerHost: "h", kind: "human", commitName: "n", commitEmail: "e" })),
   E("policy: Machine (case)", { accountId: 1, targetType: "user", onMissingCredential: "Machine" }),
   E("policy: allow", { accountId: 1, targetType: "user", identity: { login: "a" }, onMissingCredential: "allow" }),
