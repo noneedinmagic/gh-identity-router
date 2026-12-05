@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 
 const API_VERSION = "2022-11-28";
 const DEFAULT_API_URL = "https://api.github.com";
@@ -138,6 +139,9 @@ export function assertPrivateFile(filePath, label) {
   }
 }
 
+// SPIKE ONLY, not for merge: the v0.1 entry/credential/identity/config validators
+// re-expressed with zod. Messages and first-error order follow v0.1; spike-32/diff.mjs
+// compares both implementations on a corpus. The v0.1 original is spike-32/baseline.mjs.
 const ENTRY_KEYS = ["accountId", "targetType", "host", "credential", "identity", "onMissingCredential"];
 // Pre-v0.1 entries carried these flat on the entry; name the move instead of letting an
 // old config fail as "neither block present".
@@ -152,175 +156,155 @@ const SUPPORTED_HOST = "github.com";
 const MISSING_CREDENTIAL_POLICIES = ["machine", "block"];
 const EXIT_CODE_MODES = ["distinct", "gh"];
 
-function requireObject(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    fail(`${label} must be an object`);
-  }
-}
+const isObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-function rejectUnknownKeys(value, allowed, label) {
-  const unknown = Object.keys(value).filter((key) => !allowed.includes(key));
+// Stages run in order and only the first issue is read, which is what keeps v0.1's
+// first-error-wins. Zod may still run a later stage after an earlier stage's issue, so a
+// stage must tolerate input an earlier stage rejected.
+const stage = (message) =>
+  z.unknown().superRefine((value, ctx) => {
+    const text = message(value);
 
-  if (unknown.length) {
-    fail(`${label} has unknown field: ${unknown.join(", ")}`);
-  }
-}
+    if (text) {
+      ctx.addIssue({ code: "custom", message: text });
+    }
+  });
 
-function requireNumericId(value, label) {
-  if (!value || !String(value).match(/^\d+$/)) {
-    fail(`${label} must be a positive numeric ID`);
-  }
+// The key set alone, checked ahead of every field so a typo'd key is the first error.
+const onlyKeys = (allowed, label) =>
+  z.strictObject(Object.fromEntries(allowed.map((key) => [key, z.unknown().optional()])), {
+    error: (issue) => (issue.code === "unrecognized_keys" ? `${label} has unknown field: ${issue.keys.join(", ")}` : undefined)
+  });
 
-  return Number(value);
-}
+const objectOf = (label, message = `${label} must be an object`) => z.custom(isObject, message);
+const nonEmpty = (message) => z.string(message).min(1, message);
+const numericId = (message) => z.unknown().optional().refine((value) => value && /^\d+$/.test(String(value)), message);
+const oneOf = (values, label, got = (value) => `got ${JSON.stringify(value)}`) =>
+  z.enum(values, { error: (issue) => `${label} must be ${values.join(" or ")}, ${got(issue.input)}` });
 
-// Exact and case-sensitive: a typo must fail at load, never quietly become a default.
-function requireEnum(value, allowed, label) {
-  if (!allowed.includes(value)) {
-    fail(`${label} must be ${allowed.join(" or ")}, got ${JSON.stringify(value)}`);
-  }
-
-  return value;
-}
-
-function requireString(value, label) {
-  if (typeof value !== "string" || !value) {
-    fail(`${label} must be a non-empty string`);
-  }
-
-  return value;
-}
-
-function validateCredential(name, raw) {
+const credentialSchema = (name) => {
   const label = `Account ${name} credential`;
+  const app = z.object({
+    type: z.literal("app"),
+    appId: numericId(`${label} field appId must be a positive numeric ID`).transform((value) => String(Number(value))),
+    privateKeyPath: nonEmpty(`${label} field privateKeyPath must be a non-empty string`),
+    installationId: numericId(`${label} field installationId must be a positive numeric ID`).transform(Number)
+  });
+  const pat = z.object({ type: z.literal("pat"), tokenPath: nonEmpty(`${label} field tokenPath must be a non-empty string`) });
 
-  requireObject(raw, label);
+  return objectOf(label)
+    .pipe(stage((raw) => (Object.hasOwn(CREDENTIAL_KEYS, raw.type) ? undefined : `${label} type must be app or pat, got: ${raw.type}`)))
+    // Which keys are allowed depends on `type`, so this stays a stage rather than a strict schema.
+    .pipe(
+      stage((raw) => {
+        const unknown = Object.keys(raw).filter((key) => !CREDENTIAL_KEYS[raw.type]?.includes(key));
+        return unknown.length ? `${label} (type ${raw.type}) has unknown field: ${unknown.join(", ")}` : undefined;
+      })
+    )
+    .pipe(z.discriminatedUnion("type", [app, pat]));
+};
 
-  if (!Object.hasOwn(CREDENTIAL_KEYS, raw.type)) {
-    fail(`${label} type must be app or pat, got: ${raw.type}`);
-  }
-
-  rejectUnknownKeys(raw, CREDENTIAL_KEYS[raw.type], `${label} (type ${raw.type})`);
-
-  if (raw.type === "pat") {
-    return { type: "pat", tokenPath: requireString(raw.tokenPath, `${label} field tokenPath`) };
-  }
-
-  return {
-    type: "app",
-    appId: String(requireNumericId(raw.appId, `${label} field appId`)),
-    privateKeyPath: requireString(raw.privateKeyPath, `${label} field privateKeyPath`),
-    installationId: requireNumericId(raw.installationId, `${label} field installationId`)
-  };
-}
-
-function validateIdentity(name, raw) {
+const identitySchema = (name) => {
   const label = `Account ${name} identity`;
+  const text = (key) => z.string(`${label} field ${key} must be a string`).optional();
 
-  requireObject(raw, label);
-  rejectUnknownKeys(raw, IDENTITY_KEYS, label);
-
-  if (raw.kind !== undefined && !IDENTITY_KINDS.includes(raw.kind)) {
-    fail(`${label} kind must be agent or human, got: ${raw.kind}`);
-  }
-
-  const identity = { login: requireString(raw.login, `${label} field login`), kind: raw.kind ?? "agent" };
-
-  for (const key of ["displayName", "footerHost", "commitName", "commitEmail"]) {
-    if (raw[key] === undefined) {
-      continue;
-    }
-
-    if (typeof raw[key] !== "string") {
-      fail(`${label} field ${key} must be a string`);
-    }
-
-    identity[key] = raw[key];
-  }
-
-  return identity;
-}
+  return objectOf(label)
+    .pipe(onlyKeys(IDENTITY_KEYS, label))
+    .pipe(
+      z.object({
+        kind: oneOf(IDENTITY_KINDS, `${label} kind`, (value) => `got: ${value}`).default("agent"),
+        login: nonEmpty(`${label} field login must be a non-empty string`),
+        displayName: text("displayName"),
+        footerHost: text("footerHost"),
+        commitName: text("commitName"),
+        commitEmail: text("commitEmail")
+      })
+    );
+};
 
 function sameTargetType(githubValue, configured) {
   return String(githubValue ?? "").toLowerCase() === configured;
 }
 
+const entrySchema = (name) => {
+  const label = `Account ${name}`;
+
+  return objectOf(label)
+    .pipe(
+      stage((raw) => {
+        const flat = FLAT_CREDENTIAL_KEYS.filter((key) => raw[key] !== undefined);
+        return flat.length ? `${label} sets ${flat.join(", ")} directly on the entry; move them under a "credential" block` : undefined;
+      })
+    )
+    .pipe(onlyKeys(ENTRY_KEYS, label))
+    .pipe(
+      stage((raw) =>
+        raw.credential === undefined && raw.identity === undefined && raw.onMissingCredential === undefined
+          ? `${label} needs a credential block, an identity block, or onMissingCredential`
+          : undefined
+      )
+    )
+    // Rejected rather than ignored, so the key can later gain a meaning here without
+    // silently changing existing configs.
+    .pipe(
+      stage((raw) =>
+        raw.credential !== undefined && raw.onMissingCredential !== undefined
+          ? `${label} sets onMissingCredential next to a credential block; it only applies to entries without one`
+          : undefined
+      )
+    )
+    .pipe(
+      z.object({
+        // Case-insensitive on input, stored lowercase; GitHub's capitalised API values are
+        // lowercased at each comparison via sameTargetType(). Checked on the raw value, so the
+        // message can quote what the user wrote.
+        targetType: z
+          .unknown()
+          .superRefine((raw, ctx) => {
+            if (!["user", "organization"].includes(typeof raw === "string" ? raw.toLowerCase() : undefined)) {
+              ctx.addIssue({ code: "custom", message: `${label} targetType must be user or organization, got ${JSON.stringify(raw)}` });
+            }
+          })
+          .transform((raw) => raw.toLowerCase()),
+        host: z.literal(SUPPORTED_HOST, `${label} host must be ${SUPPORTED_HOST}; other hosts are not supported yet`).default(SUPPORTED_HOST),
+        accountId: numericId(`${label} field accountId must be a positive numeric ID`).transform(Number),
+        credential: credentialSchema(name).optional(),
+        identity: identitySchema(name).optional(),
+        onMissingCredential: oneOf(MISSING_CREDENTIAL_POLICIES, `${label} onMissingCredential`).optional()
+      })
+    );
+};
+
+const parse = (schema, value) => {
+  const result = schema.safeParse(value);
+
+  if (!result.success) {
+    fail(result.error.issues[0].message);
+  }
+
+  return result.data;
+};
+
 export function validateAccountEntry(name, rawEntry) {
-  requireObject(rawEntry, `Account ${name}`);
-
-  const flat = FLAT_CREDENTIAL_KEYS.filter((key) => rawEntry[key] !== undefined);
-
-  if (flat.length) {
-    fail(`Account ${name} sets ${flat.join(", ")} directly on the entry; move them under a "credential" block`);
-  }
-
-  rejectUnknownKeys(rawEntry, ENTRY_KEYS, `Account ${name}`);
-
-  const hasPolicy = rawEntry.onMissingCredential !== undefined;
-
-  if (rawEntry.credential === undefined && rawEntry.identity === undefined && !hasPolicy) {
-    fail(`Account ${name} needs a credential block, an identity block, or onMissingCredential`);
-  }
-
-  // Rejected rather than ignored, so the key can later gain a meaning here without
-  // silently changing existing configs.
-  if (rawEntry.credential !== undefined && hasPolicy) {
-    fail(`Account ${name} sets onMissingCredential next to a credential block; it only applies to entries without one`);
-  }
-
-  // Case-insensitive on input, stored lowercase; GitHub's capitalised API values are
-  // lowercased at each comparison via sameTargetType().
-  const targetType = typeof rawEntry.targetType === "string" ? rawEntry.targetType.toLowerCase() : undefined;
-
-  if (!["user", "organization"].includes(targetType)) {
-    fail(`Account ${name} targetType must be user or organization, got ${JSON.stringify(rawEntry.targetType)}`);
-  }
-
-  if (rawEntry.host !== undefined && rawEntry.host !== SUPPORTED_HOST) {
-    fail(`Account ${name} host must be ${SUPPORTED_HOST}; other hosts are not supported yet`);
-  }
-
-  return {
-    accountId: requireNumericId(rawEntry.accountId, `Account ${name} field accountId`),
-    targetType,
-    host: SUPPORTED_HOST,
-    ...(rawEntry.credential !== undefined && { credential: validateCredential(name, rawEntry.credential) }),
-    ...(rawEntry.identity !== undefined && { identity: validateIdentity(name, rawEntry.identity) }),
-    ...(hasPolicy && {
-      onMissingCredential: requireEnum(rawEntry.onMissingCredential, MISSING_CREDENTIAL_POLICIES, `Account ${name} onMissingCredential`)
-    })
-  };
+  return parse(entrySchema(name), rawEntry);
 }
 
-export function validateConfig(config) {
-  if (!config || typeof config !== "object" || Array.isArray(config)) {
-    fail("Config must be a JSON object");
-  }
+const configSchema = objectOf("Config", "Config must be a JSON object")
+  .pipe(
+    stage((raw) =>
+      raw.appId !== undefined || raw.privateKeyPath !== undefined
+        ? "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
+        : undefined
+    )
+  )
+  .pipe(z.looseObject({ accounts: objectOf("Config field accounts", "Config field accounts must be an object") }));
 
-  if (config.appId !== undefined || config.privateKeyPath !== undefined) {
-    fail("Config sets appId/privateKeyPath at the top level; move them under each App account's credential block");
-  }
-
-  if (!config.accounts || typeof config.accounts !== "object" || Array.isArray(config.accounts)) {
-    fail("Config field accounts must be an object");
-  }
-
-  const accounts = {};
-
-  for (const [rawName, rawEntry] of Object.entries(config.accounts)) {
-    const name = normalizeAccount(rawName);
-
-    if (name !== rawName) {
-      fail(`Account key must be normalized to lowercase: ${rawName}`);
-    }
-
-    accounts[name] = validateAccountEntry(name, rawEntry);
-  }
-
-  const defaultAccount = normalizeAccount(config.defaultAccount);
+// The cross-field rules, over the accounts once each has been validated.
+const crossFieldSchema = z.unknown().superRefine(({ defaultAccount, accounts }, ctx) => {
+  const issue = (message) => ctx.addIssue({ code: "custom", message });
 
   if (!accounts[defaultAccount]) {
-    fail(`Default account is not allow-listed: ${defaultAccount}`);
+    return issue(`Default account is not allow-listed: ${defaultAccount}`);
   }
 
   // An installation belongs to an App, not to a key file, so --verify lists per appId;
@@ -335,30 +319,51 @@ export function validateConfig(config) {
     const known = keyPathByApp.get(credential.appId);
 
     if (known !== undefined && known !== credential.privateKeyPath) {
-      fail(`App ${credential.appId} has two privateKeyPath values (${known}, and ${credential.privateKeyPath} on ${name}); use one path per App`);
+      return issue(`App ${credential.appId} has two privateKeyPath values (${known}, and ${credential.privateKeyPath} on ${name}); use one path per App`);
     }
 
     keyPathByApp.set(credential.appId, credential.privateKeyPath);
   }
 
-  const hasAppAccount = keyPathByApp.size > 0;
-
-  if (hasAppAccount && accounts[defaultAccount].credential?.type === "pat") {
-    fail(`Default account must be app-typed while the config also has an app-typed account: ${defaultAccount}`);
+  if (keyPathByApp.size > 0 && accounts[defaultAccount].credential?.type === "pat") {
+    issue(`Default account must be app-typed while the config also has an app-typed account: ${defaultAccount}`);
   }
+});
+
+// A function, not a constant: SECRET_REDACTION_MODES is declared further down this file.
+const topLevelSchema = () =>
+  z.looseObject({
+    onMissingCredential: oneOf(MISSING_CREDENTIAL_POLICIES, "Config field onMissingCredential").optional(),
+    exitCodes: oneOf(EXIT_CODE_MODES, "Config field exitCodes").optional(),
+    secretRedaction: oneOf(Object.keys(SECRET_REDACTION_MODES), "Config field secretRedaction").optional()
+  });
+
+export function validateConfig(config) {
+  const top = parse(configSchema, config);
+  const accounts = {};
+
+  for (const [rawName, rawEntry] of Object.entries(top.accounts)) {
+    const name = normalizeAccount(rawName);
+
+    if (name !== rawName) {
+      fail(`Account key must be normalized to lowercase: ${rawName}`);
+    }
+
+    accounts[name] = validateAccountEntry(name, rawEntry);
+  }
+
+  const defaultAccount = normalizeAccount(config.defaultAccount);
+
+  parse(crossFieldSchema, { defaultAccount, accounts });
+
+  const { onMissingCredential, exitCodes, secretRedaction } = parse(topLevelSchema(), config);
 
   return {
     defaultAccount,
     accounts,
-    ...(config.onMissingCredential !== undefined && {
-      onMissingCredential: requireEnum(config.onMissingCredential, MISSING_CREDENTIAL_POLICIES, "Config field onMissingCredential")
-    }),
-    ...(config.exitCodes !== undefined && {
-      exitCodes: requireEnum(config.exitCodes, EXIT_CODE_MODES, "Config field exitCodes")
-    }),
-    ...(config.secretRedaction !== undefined && {
-      secretRedaction: requireEnum(config.secretRedaction, Object.keys(SECRET_REDACTION_MODES), "Config field secretRedaction")
-    })
+    ...(onMissingCredential !== undefined && { onMissingCredential }),
+    ...(exitCodes !== undefined && { exitCodes }),
+    ...(secretRedaction !== undefined && { secretRedaction })
   };
 }
 
