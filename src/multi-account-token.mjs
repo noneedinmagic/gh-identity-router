@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const API_VERSION = "2022-11-28";
 const DEFAULT_API_URL = "https://api.github.com";
 const REQUEST_TIMEOUT_MS = 10_000;
-const MIN_NODE_MAJOR = 20;
+const MIN_NODE_MAJOR = 22;
 
 export function checkNodeVersion(nodeVersion, minMajor = MIN_NODE_MAJOR) {
   const major = Number.parseInt(String(nodeVersion).split(".")[0], 10);
@@ -26,7 +26,7 @@ export function checkNodeVersion(nodeVersion, minMajor = MIN_NODE_MAJOR) {
 // symlinked directory or HOME, a dotfile manager) makes the two differ, so compare real
 // paths on both sides. An argv[1] that is absent (`node -e`) or does not resolve means
 // "not the entry point", never an exception. import.meta.main would do this on Node 24.2+
-// only, and this package supports Node 20.
+// only, and this package supports Node 22.
 export function isMainModule(moduleUrl, argv1 = process.argv[1]) {
   if (!argv1) {
     return false;

@@ -821,15 +821,16 @@ test("--repositories/--permissions on a PAT-typed account fails rather than mint
 });
 
 test("checkNodeVersion accepts versions at or above the minimum", () => {
-  assert.equal(checkNodeVersion("20.0.0", 20), null);
-  assert.equal(checkNodeVersion("22.5.1", 20), null);
+  assert.equal(checkNodeVersion("22.0.0", 22), null);
+  assert.equal(checkNodeVersion("24.2.0", 22), null);
 });
 
 test("checkNodeVersion rejects unsupported major versions with a clear message", () => {
-  const message = checkNodeVersion("18.19.0", 20);
+  const message = checkNodeVersion("20.19.0", 22);
 
-  assert.match(message, /requires Node\.js >=20/);
-  assert.match(message, /18\.19\.0/);
+  assert.match(message, /requires Node\.js >=22/);
+  assert.match(message, /20\.19\.0/);
+  assert.match(checkNodeVersion("18.19.0", 22), /18\.19\.0/);
 });
 
 test("resolveAccount with allowDefault: false refuses to fall back to defaultAccount", () => {

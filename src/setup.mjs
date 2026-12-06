@@ -145,7 +145,7 @@ const escapeRegex = (text) => text.replace(/[.[\]{}()*+?^$|\\]/g, "\\$&");
 // The launcher bakes this path in, so check it here, up front, instead of letting a
 // missing or old node surface later as an `env: node: ...` error from inside a wrapper.
 export function checkNode(nodePath) {
-  const hint = "pass --node with the absolute path of a working Node.js >=20";
+  const hint = "pass --node with the absolute path of a working Node.js >=22";
 
   if (!path.isAbsolute(nodePath)) {
     fail(`Node path must be absolute, got: ${nodePath}`);
