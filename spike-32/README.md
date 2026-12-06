@@ -14,12 +14,17 @@ What is on the branch:
 - `spike-32/diff.mjs`: runs one corpus through both and compares the full error string, or
   the accepted output with `isDeepStrictEqual`. The corpus is one fault per message site,
   plus every pair of faults (to compare which error comes first).
+- `spike-32/jitless-check.mjs`: counts Function-constructor calls (zod compiles validators
+  at runtime by default) while the same corpus runs, with and without zod's `jitless`
+  switch.
 
 ```bash
 npm ci
-node spike-32/diff.mjs              # summary and any differences
-node spike-32/diff.mjs --messages   # also list the distinct v0.1 messages exercised
-npm test                            # 4 installed-layout tests fail by design, see below
+node spike-32/diff.mjs                      # summary and any differences
+node spike-32/diff.mjs --messages           # also list the distinct v0.1 messages exercised
+node spike-32/jitless-check.mjs             # Function-constructor calls with zod's defaults
+node spike-32/jitless-check.mjs --jitless   # none, and the same results
+npm test                                    # 4 installed-layout tests fail by design, see below
 ```
 
 `npm test` is expected to report 4 failures here, all in `test/wrappers.test.mjs`: `setup`
