@@ -17,10 +17,13 @@ const setupText = fs.readFileSync(path.join(ROOT, "src", "setup.mjs"), "utf8");
 const installSources = [...setupText.matchAll(/\bsrc:\s*"([^"]+)"/g)].map((m) => m[1]);
 
 // --ignore-scripts: packing must not run anything from this repo. The timeout keeps a
-// hung npm from hanging the suite.
+// hung npm from hanging the suite. NODE_TEST_CONTEXT is set by `node --test` for its child
+// processes; inherited by npm it makes `npm pack --json` print nothing, so drop it.
+const { NODE_TEST_CONTEXT: _ignored, ...packEnv } = process.env;
 const packed = JSON.parse(
   execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd: ROOT,
+    env: packEnv,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60_000
