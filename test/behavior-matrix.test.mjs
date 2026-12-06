@@ -437,7 +437,7 @@ test("an unparseable --repo refuses with nothing on stdout, names --repo and doe
 
     assert.equal(result.status, 2, mode);
     assert.equal(result.stdout, "", mode);
-    assert.match(result.stderr, /Could not parse a GitHub owner from --repo: \[redacted\]/, mode);
+    assert.match(result.stderr, /^REFUSED: no identity applies — Could not parse a GitHub owner from --repo: \[redacted\]$/m, mode);
     assert.doesNotMatch(result.stderr, /s3cret/, mode);
   }
 });

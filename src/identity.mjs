@@ -485,7 +485,7 @@ function runSelfCheck() {
   return 1;
 }
 
-const USAGE = "usage: identity.sh [--footer [runtime] | --check] [--repo OWNER/REPO | -R OWNER/REPO] | --self-check\n";
+const USAGE = "usage: identity.sh [--footer [runtime] [-R OWNER/REPO] | --check [-R OWNER/REPO] | --self-check]\n";
 
 // The arguments after --footer/--check: `--repo V`, `--repo=V`, `-R V` and, under --footer
 // only, one runtime name. Anything else starting with `-` is refused rather than skipped,
