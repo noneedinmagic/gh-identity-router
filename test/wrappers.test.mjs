@@ -949,13 +949,13 @@ test("setup bakes a node path that needs shell quoting", () => {
 
 test("setup fails clearly, before any change, when the node to bake is unusable", () => {
   const fixture = installerFixture("multi-account-setup-bad-node-");
-  const oldNode = path.join(fixture.home, "node18");
+  const oldNode = path.join(fixture.home, "node20");
 
-  executable(oldNode, "#!/bin/sh\necho 18.19.0\n");
+  executable(oldNode, "#!/bin/sh\necho 20.19.0\n");
 
   for (const [node, expected] of [
     [path.join(fixture.home, "missing", "node"), /Cannot run Node\.js at .*missing\/node.*--node/],
-    [oldNode, /requires Node\.js >=20, found 18\.19\.0 \(at .*node18\)/],
+    [oldNode, /requires Node\.js >=22, found 20\.19\.0 \(at .*node20\)/],
     ["node", /Node path must be absolute, got: node/]
   ]) {
     const result = runCli(["setup", "--node", node], fixture.env);

@@ -6,12 +6,42 @@ on:
   pull_request:
 
 jobs:
-  test:
+  # The supported LTS lines; each must pass.
+  node:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24", "26"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: ${{ matrix.node-version }}
       - run: npm ci --no-audit --no-fund
       - run: npm test
+
+  # Early warning on the current odd-numbered release; never blocks a merge.
+  # Bump the major when the next odd-numbered release ships. 27 is alpha-only so far,
+  # hence allow-alpha; drop it once a stable 27 exists.
+  current:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "27"
+          allow-alpha: true
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  # The one required check: the default-branch ruleset and .github/ai-policy.yml
+  # `required_checks` name `test`. always() so a failed or cancelled matrix job fails
+  # this job instead of leaving it skipped, which a ruleset can read as passing.
+  test:
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.node.result }}" = success

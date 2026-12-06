@@ -16,6 +16,6 @@
     "test": "node --test && bash test/identity.test.sh && bash bin/identity.sh --self-check && bash -c 'find . -name \"*.sh\" -not -path \"./node_modules/*\" -print0 | xargs -0 -n1 bash -n' && node scripts/scrub-check.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

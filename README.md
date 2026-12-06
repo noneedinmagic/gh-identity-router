@@ -267,7 +267,7 @@ node bin/gh-identity-router.mjs setup
 ```
 
 (`bin/gh-identity-router.mjs` is the package's `gh-identity-router` executable.) `setup`
-checks that the Node.js it is running under works and is `>=20`, repeats live
+checks that the Node.js it is running under works and is `>=22`, repeats live
 verification before any mutation, backs up replaced files and the exact targeted Git
 credential settings, installs the helpers, and verifies again. A post-mutation failure
 triggers automatic restoration. Backups live under
