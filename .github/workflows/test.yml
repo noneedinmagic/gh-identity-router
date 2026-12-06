@@ -22,7 +22,8 @@ jobs:
       - run: npm test
 
   # Early warning on the current odd-numbered release; never blocks a merge.
-  # Bump the major when the next odd-numbered release ships.
+  # Bump the major when the next odd-numbered release ships. 27 is alpha-only so far,
+  # hence allow-alpha; drop it once a stable 27 exists.
   current:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -31,6 +32,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "27"
+          allow-alpha: true
       - run: npm ci --no-audit --no-fund
       - run: npm test
 
