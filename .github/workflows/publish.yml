@@ -1,0 +1,63 @@
+name: publish
+
+# Publishes to npm with Trusted Publishing (OIDC): no npm token is stored anywhere, and
+# provenance is attached automatically. The owner triggers it by pushing a
+# `publish/v<version>` tag together with the `v<version>` tag it publishes, e.g.
+#   git push origin v0.1.1 publish/v0.1.1
+# `v*` tags alone never run anything, so a version can be tagged (and released by hand)
+# without publishing. A tag ruleset limits who can create either kind of tag.
+on:
+  push:
+    tags: ["publish/v*"]
+
+# Each job names the permissions it needs.
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false # never use caching in release builds
+
+      # Trusted Publishing needs npm >= 11.5.1 (and Node >= 22.14, which Node 24 is).
+      - name: Require npm >= 11.5.1
+        run: |
+          npm_version=$(npm --version)
+          if ! printf '%s\n%s\n' 11.5.1 "$npm_version" | sort -V -C; then
+            echo "::error::npm $npm_version is older than 11.5.1, which Trusted Publishing needs"
+            exit 1
+          fi
+
+      # Before npm ci, test and publish: stops here if the tags and version disagree.
+      - name: Check the version and tags agree
+        run: bash scripts/check-release-tags.sh
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm publish
+
+  # Only runs after the package is on npm. The one job with `contents: write`.
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub Release for the version tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_TAG: ${{ github.ref_name }}
+        run: |
+          # publish/v0.1.1 -> v0.1.1. --verify-tag makes gh fail instead of creating a tag.
+          gh release create "v${PUBLISH_TAG#publish/v}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
