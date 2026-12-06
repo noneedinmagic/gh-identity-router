@@ -1,9 +1,8 @@
 # gh-identity-router
 
-> **Pre-release.** v0.1 is not yet published. The `bin`/`src` layout, config schema,
-> and environment variable names described here reflect this repo's *current*
-> behavior and are expected to change before the first npm release. See open issues for
-> what's planned. APIs and schema may change without notice until v0.1 ships.
+> **Pre-release (0.x).** The `bin`/`src` layout, config schema, and environment
+> variable names described here reflect this repo's *current* behavior. See open issues
+> for what's planned. APIs and schema may change without notice until 1.0.
 >
 > The account entry schema changed: App/PAT settings now live in a per-entry
 > `credential` block (no top-level `appId`/`privateKeyPath`, no flat `type`,
@@ -253,6 +252,19 @@ as `contractor-org` does in `config.example.json`.
 
 ## Validate and install
 
+Install the package from npm, review what `setup` would change, then run it:
+
+```bash
+npm install -g gh-identity-router
+gh-identity-router setup --dry-run
+gh-identity-router setup
+```
+
+After upgrading the package, run `gh-identity-router setup` again to refresh the
+installed copies.
+
+### From a checkout (contributors)
+
 ```bash
 npm test
 node bin/gh-identity-router.mjs setup --dry-run
@@ -265,6 +277,8 @@ installing:
 ./src/multi-account-token.mjs --verify
 node bin/gh-identity-router.mjs setup
 ```
+
+### What `setup` does
 
 (`bin/gh-identity-router.mjs` is the package's `gh-identity-router` executable.) `setup`
 checks that the Node.js it is running under works and is `>=22`, repeats live
