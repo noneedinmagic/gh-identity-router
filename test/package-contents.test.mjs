@@ -20,7 +20,7 @@ const installSources = [...setupText.matchAll(/\bsrc:\s*"([^"]+)"/g)].map((m) =>
 // hung npm from hanging the suite. NODE_TEST_CONTEXT is set by `node --test` for its child
 // processes; inherited by npm it makes `npm pack --json` print nothing, so drop it.
 const { NODE_TEST_CONTEXT: _ignored, ...packEnv } = process.env;
-const packed = JSON.parse(
+const packOutput = JSON.parse(
   execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd: ROOT,
     env: packEnv,
@@ -28,7 +28,11 @@ const packed = JSON.parse(
     stdio: ["ignore", "pipe", "pipe"],
     timeout: 60_000
   })
-)[0].files.map((f) => f.path);
+);
+// npm 11 prints an array with one entry per package; npm 12 prints an object keyed by
+// package name. The entry itself (`files[].path`) is the same in both.
+const packEntry = Array.isArray(packOutput) ? packOutput[0] : Object.values(packOutput)[0];
+const packed = packEntry.files.map((f) => f.path);
 
 test("the install-target scan finds what setup copies", () => {
   // Guards the regex above: if setup.mjs is reshaped and the scan matches nothing, the
