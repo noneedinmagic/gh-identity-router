@@ -108,6 +108,30 @@ test("gh wrapper selects --repo over the current repository remote", () => {
   assert.match(log, /gh-token:selected-token args:pr list --repo example-org\/repo/);
 });
 
+for (const form of ["-Rexample-org/repo", "-R=example-org/repo"]) {
+  test(`gh wrapper routes the attached ${form} shorthand like --repo`, () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "multi-account-gh-attached-"));
+    const logPath = path.join(tempDir, "log");
+    const tokenCommand = path.join(tempDir, "token");
+    const ghCommand = path.join(tempDir, "gh-real");
+
+    executable(tokenCommand, `#!/usr/bin/env bash\nprintf 'token:%s\\n' "$*" >>"${logPath}"\nprintf selected-token\n`);
+    executable(ghCommand, "#!/usr/bin/env bash\nexit 0\n");
+
+    execFileSync(path.join(toolDir, "bin", "gh"), ["pr", "list", form], {
+      cwd: tempDir,
+      env: {
+        ...process.env,
+        GH_REPO: "other-org/other",
+        IDENTITY_ROUTER_REAL_GH: ghCommand,
+        IDENTITY_ROUTER_TOKEN_COMMAND: tokenCommand
+      }
+    });
+
+    assert.equal(fs.readFileSync(logPath, "utf8").trim(), "token:--repo example-org/repo");
+  });
+}
+
 test("gh wrapper selects GH_REPO when --repo is absent", () => {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "multi-account-ghrepo-"));
   const logPath = path.join(tempDir, "log");
@@ -238,7 +262,7 @@ function runGhWrapper(prefix, args, { env: extraEnv = {}, origin } = {}) {
   return { result, ranGh: fs.existsSync(ranMarker) };
 }
 
-for (const [label, args] of [["--repo ''", ["pr", "list", "--repo", ""]], ["-R ''", ["pr", "list", "-R", ""]], ["--repo=", ["pr", "list", "--repo="]]]) {
+for (const [label, args] of [["--repo ''", ["pr", "list", "--repo", ""]], ["-R ''", ["pr", "list", "-R", ""]], ["--repo=", ["pr", "list", "--repo="]], ["-R=", ["pr", "list", "-R="]]]) {
   test(`gh wrapper refuses an empty ${label} instead of falling back to GH_REPO or the remote`, () => {
     const { result, ranGh } = runGhWrapper("multi-account-gh-empty-repo-", args, {
       env: { GH_REPO: "example-org/repo" },
