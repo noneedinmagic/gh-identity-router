@@ -152,8 +152,8 @@ for each command.
 `identity.sh` compares the `identity.login` an owner declares against the login that
 actually authenticates `gh` (`gh auth status`, falling back to `git config user.name`),
 and renders the PR footer from the same block. The owner is resolved like a token's, from
-`GH_REPO`, then the current repository's `origin`, then `IDENTITY_ROUTER_ORG` — but never
-`defaultAccount`.
+`--repo`/`-R` (`identity.sh --footer` and `--check` accept it), then `GH_REPO`, then the
+current repository's `origin`, then `IDENTITY_ROUTER_ORG` — but never `defaultAccount`.
 
 | `credential` | `identity` | `onMissingCredential` | Token minted? | Footer printed? |
 |---|---|---|---|---|
@@ -197,11 +197,14 @@ or `git -c credential.helper= ...`) and names another helper all bypass it. A he
 configured after this one is not a bypass, since `quit=1` stops Git before reaching it.
 Use `block` to stop mistakes, not to contain an untrusted process.
 
-**The footer follows the owner it resolves, not the pull request's target.** In a fork
-clone (`origin` is your fork, the PR goes to another owner) or with
+**The footer follows the owner it resolves, not the pull request's target, unless you name
+it.** In a fork clone (`origin` is your fork, the PR goes to another owner) or with
 `gh pr create --repo other-org/x`, `identity.sh --footer` would use `origin`'s identity
-block. Run it with the same `GH_REPO` the PR is created against, e.g.
-`GH_REPO=other-org/x identity.sh --footer`.
+block. Pass the PR's repository, spelled as `gh` takes it: `identity.sh --footer --repo
+other-org/x` (also `--repo=other-org/x` or `-R other-org/x`; `--check` takes it too, and
+`--footer`'s optional runtime name still works beside it). A value that cannot be parsed,
+or an owner that is unlisted or blocked, is refused (exit 2, nothing on stdout), and the
+flag without a value exits 64.
 
 ## PAT-typed accounts
 

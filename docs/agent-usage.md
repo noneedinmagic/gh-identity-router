@@ -21,12 +21,12 @@ GH_REPO=other-org/x gh api repos/other-org/x/issues   # gh api has no -R
 
 Append the output of `identity.sh --footer` to the PR body, verbatim. Never write it by hand.
 If the PR's target repository is not this clone's `origin` (a fork clone, or
-`gh pr create --repo other-org/x`), pass the target, or the footer is signed with
-`origin`'s owner. A refusal prints nothing, so chain with `&&` and never open the PR
-without the footer:
+`gh pr create --repo other-org/x`), pass the target with `--repo` (or `-R`), exactly as
+you give it to `gh`, or the footer is signed with `origin`'s owner. A refusal prints
+nothing, so chain with `&&` and never open the PR without the footer:
 
 ```bash
-GH_REPO=other-org/x identity.sh --footer >> body.md && gh pr create --repo other-org/x --body-file body.md
+identity.sh --footer --repo other-org/x >> body.md && gh pr create --repo other-org/x --body-file body.md
 ```
 
 ### Refusals: stop and report, never work around

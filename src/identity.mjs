@@ -5,19 +5,24 @@
 // resolve it. bin/identity.sh is a thin POSIX-sh shim that delegates argv/exit code
 // straight to this file.
 //
-// The target owner comes from the same selectors the token helper uses — GH_REPO, then
-// the current repository's origin URL, then IDENTITY_ROUTER_ORG — except that
-// `defaultAccount` is never consulted: it routes tokens, it never supplies an identity.
+// The target owner comes from the same selectors the token helper uses — --repo/-R, then
+// GH_REPO, then the current repository's origin URL, then IDENTITY_ROUTER_ORG — except
+// that `defaultAccount` is never consulted: it routes tokens, it never supplies an identity.
 //
 // Usage (via bin/identity.sh, or `node src/identity.mjs` directly):
 //   identity.sh                  diagnostic block (for a human, or an agent
 //                                 inspecting its own setup)
-//   identity.sh --footer [name]  ONLY the PR footer block (hr + italic
+//   identity.sh --footer [name] [--repo OWNER/REPO]
+//                                ONLY the PR footer block (hr + italic
 //                                 attribution), nothing else. [name] overrides
-//                                 runtime auto-detection.
-//   identity.sh --check          silent on success; reason on failure. Exit
-//                                 code only — used by the pre-push hook.
+//                                 runtime auto-detection; it must not start with `-`.
+//   identity.sh --check [--repo OWNER/REPO]
+//                                silent on success; reason on failure. Exit
+//                                 code only — meant for a pre-push hook that a
+//                                 consuming project wires up (none ships here).
 //   identity.sh --self-check     run built-in fixtures, print pass/fail.
+// --repo OWNER/REPO, --repo=OWNER/REPO and -R OWNER/REPO (gh's spelling) name the
+// repository the PR targets, so its owner's identity signs the footer.
 //
 // Exit codes: 0 ok, 1 declared identity does not match the derived credential,
 // 2 refused: the owner cannot be resolved, is not allow-listed, or is blocked (no
@@ -175,17 +180,18 @@ export function decideStatus(derivedRaw, declaredLogin, declaredKind, credential
 // all the same answer to the caller — no identity applies, so nothing may be signed with
 // one. A blocked owner is refused even with an identity block: the router lets nothing
 // act for it, so any credential seen here arrived around the router.
-export function resolveIdentityAccount(env = process.env) {
+export function resolveIdentityAccount(env = process.env, repo = "") {
   try {
     const config = validateConfig(loadRawConfig(env));
+    const repository = repo || env.GH_REPO;
     const account = resolveAccount(
       config,
       {
-        repository: env.GH_REPO,
-        remoteUrl: env.GH_REPO ? undefined : gitOriginUrl(),
+        repository,
+        remoteUrl: repository ? undefined : gitOriginUrl(),
         environmentAccount: env.IDENTITY_ROUTER_ORG
       },
-      { allowDefault: false, repositoryLabel: "GH_REPO" }
+      { allowDefault: false, repositoryLabel: repo ? "--repo" : "GH_REPO" }
     );
 
     if (!account.credential && !fallsBackToMachine(config, account)) {
@@ -206,8 +212,8 @@ function footerHostOf(identity) {
   return identity.footerHost === undefined ? os.hostname() : identity.footerHost;
 }
 
-export function resolve({ runtimeOverride = "", env = process.env, ghBin } = {}) {
-  const { account, refusal } = resolveIdentityAccount(env);
+export function resolve({ runtimeOverride = "", env = process.env, ghBin, repo = "" } = {}) {
+  const { account, refusal } = resolveIdentityAccount(env, repo);
   const identity = account?.identity ?? null;
   const runtime = detectRuntime(runtimeOverride, env);
 
@@ -479,25 +485,57 @@ function runSelfCheck() {
   return 1;
 }
 
+const USAGE = "usage: identity.sh [--footer [runtime] [-R OWNER/REPO] | --check [-R OWNER/REPO] | --self-check]\n";
+
+// The arguments after --footer/--check: `--repo V`, `--repo=V`, `-R V` and, under --footer
+// only, one runtime name. Anything else starting with `-` is refused rather than skipped,
+// so a mistyped selector can never silently fall back to origin's owner. Returns an error
+// string or { repo, runtime }.
+function parseOptions(args, mode) {
+  let repo = "";
+  let runtime = "";
+  let positional = 0;
+
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+
+    if (arg === "--repo" || arg === "-R" || arg.startsWith("--repo=")) {
+      repo = arg.startsWith("--repo=") ? arg.slice("--repo=".length) : args[(i += 1)] ?? "";
+
+      if (!repo || repo.startsWith("-")) {
+        return "--repo needs a value";
+      }
+    } else if (arg.startsWith("-") || mode !== "footer" || (positional += 1) > 1) {
+      return `unknown argument: ${arg}`;
+    } else {
+      runtime = arg;
+    }
+  }
+
+  return { repo, runtime };
+}
+
 export function main(argv = process.argv.slice(2), env = process.env) {
   let mode = "block";
-  let runtimeOverride = "";
+  let options = { repo: "", runtime: "" };
   const arg0 = argv[0];
 
-  if (arg0 === "--footer") {
-    mode = "footer";
-    runtimeOverride = argv[1] ?? "";
-  } else if (arg0 === "--check") {
-    mode = "check";
-  } else if (arg0 === "--self-check") {
+  if (arg0 === "--self-check") {
     return runSelfCheck();
+  } else if (arg0 === "--footer" || arg0 === "--check") {
+    mode = arg0.slice(2);
+    options = parseOptions(argv.slice(1), mode);
   } else if (arg0 !== undefined && arg0 !== "") {
-    process.stderr.write(`unknown argument: ${arg0} (expected --footer [runtime], --check, or --self-check)\n`);
+    options = `unknown argument: ${arg0}`;
+  }
+
+  if (typeof options === "string") {
+    process.stderr.write(`${options}\n${USAGE}`);
     return 64;
   }
 
   const ghBin = env.AGENT_IDENTITY_GH_BIN || "gh";
-  const state = resolve({ runtimeOverride, env, ghBin });
+  const state = resolve({ runtimeOverride: options.runtime, env, ghBin, repo: options.repo });
   // Prefer the shell's logical $PWD (what bash's own guess_bridge_session_id read) over
   // the physical cwd, since a worktree path can be reached through a symlink whose
   // name carries the cse_ id that the resolved physical path does not.
@@ -512,7 +550,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
       process.stderr.write(printBlock(state));
     } else {
       process.stderr.write(
-        "REFUSED: kind: human is declared — do not attach an agent footer to a human-authored PR (see this project's AGENTS.md \"## Identity\" section, or your own consuming project's equivalent).\n"
+        "REFUSED: kind: human is declared — do not attach an agent footer to a human-authored PR (see the README's \"Identity and the PR footer\" section).\n"
       );
       state.status = 2;
     }
