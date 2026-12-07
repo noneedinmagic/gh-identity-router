@@ -430,7 +430,7 @@ test("reports configured problems and unexpected public installations", () => {
   assert.equal(result.unexpected[0].account.login, "outsider");
 });
 
-test("validates legacy app config for installation discovery", () => {
+test("validates the bootstrap app config for installation discovery", () => {
   assert.deepEqual(
     validateAppConfig({
       appId: 123,
