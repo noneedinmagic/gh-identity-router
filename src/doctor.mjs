@@ -171,7 +171,11 @@ export async function doctor({ config, scan = [], env = process.env, fetchImpl =
     let author = "(no commit author declared)";
     const { commitName, commitEmail } = identity ?? {};
 
-    if (commitName && commitEmail) {
+    // Mirror planIncludes: a half-declared or blank author is a config setup rejects.
+    if ((commitName !== undefined || commitEmail !== undefined) && (!commitName?.trim() || !commitEmail?.trim())) {
+      mismatch(`${owner} identity must set both commitName and commitEmail, or neither (setup would reject this)`);
+      author = "(invalid commit author declaration)";
+    } else if (commitName !== undefined) {
       authorOwners.push(owner);
       const want = `${commitName} <${commitEmail}>`;
       const urls = remotePatterns(owner).map((pattern) => pattern.replace("**", "doctor-probe"));

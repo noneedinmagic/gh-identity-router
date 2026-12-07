@@ -251,3 +251,12 @@ test("--scan is repeatable and a bad flag is a usage error", () => {
   assert.equal(cliRun(["--bogus"], { accounts: identityOnly }).status, 2);
   fs.rmSync(dir, { recursive: true });
 });
+
+test("a blank or half-declared commit author is a MISMATCH, as setup would reject it", () => {
+  for (const author of [{ commitName: "", commitEmail: "" }, { commitName: "  ", commitEmail: "bot@example.com" }, { commitName: "Example Bot" }]) {
+    const result = cliRun([], { accounts: { "example-org": org({ identity: { login: "example-bot", ...author }, onMissingCredential: "machine" }) } });
+
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stdout, /^MISMATCH: example-org identity must set both commitName and commitEmail/m);
+  }
+});
