@@ -1015,3 +1015,102 @@ test("isMainModule is false, without throwing, when argv[1] is missing or does n
   assert.equal(isMainModule(import.meta.url, path.join(os.tmpdir(), "no-such-entrypoint.mjs")), false);
   assert.equal(isMainModule(import.meta.url, fileURLToPath(import.meta.url)), true);
 });
+
+// ---------------------------------------------------------------------------------------
+// Account lookups find only the accounts the config lists, never inherited properties.
+// ---------------------------------------------------------------------------------------
+
+const patEntry = { accountId: 1, targetType: "user", credential: { type: "pat", tokenPath: "/t" } };
+const patConfig = (extra = {}) => ({ defaultAccount: "a", accounts: { a: patEntry }, ...extra });
+
+test("an inherited property name is not an account", () => {
+  assert.throws(
+    () => validateConfig(patConfig({ defaultAccount: "constructor" })),
+    { message: "Default account is not allow-listed: constructor" }
+  );
+
+  for (const selectors of [{ repository: "constructor/x" }, { account: "constructor" }]) {
+    assert.throws(
+      () => resolveAccount(validateConfig(patConfig()), selectors),
+      (error) => error.message === "GitHub account is not allow-listed: constructor" && error.blocked === true
+    );
+  }
+
+  assert.deepEqual(
+    resolveAccount(validateConfig(patConfig({ onMissingCredential: "machine" })), { repository: "constructor/x" }),
+    { name: "constructor", onMissingCredential: "machine" }
+  );
+});
+
+test("an account key __proto__ is rejected at load, naming it", () => {
+  const accounts = JSON.parse(`{ "a": ${JSON.stringify(patEntry)}, "__proto__": ${JSON.stringify(patEntry)} }`);
+
+  assert.throws(() => validateConfig(patConfig({ accounts })), { message: "Account key is not allowed: __proto__" });
+});
+
+test("a configured account named constructor still resolves as that account", () => {
+  const cfg = validateConfig({ defaultAccount: "constructor", accounts: { constructor: patEntry } });
+
+  assert.equal(resolveAccount(cfg, { repository: "constructor/x" }).accountId, 1);
+  assert.equal(resolveAccount(cfg).name, "constructor");
+});
+
+// ---------------------------------------------------------------------------------------
+// Numeric IDs and credential.type accept only values they can represent faithfully.
+// ---------------------------------------------------------------------------------------
+
+test("numeric IDs reject zero, arrays, and integers beyond 2^53 - 1, and accept digit strings", () => {
+  const app = (extra) => ({ type: "app", appId: 1, privateKeyPath: "/k", installationId: 2, ...extra });
+  const message = (label) => `${label} must be a positive numeric ID`;
+  const bad = [0, "0", "00", [7], ["7"], "9007199254740993", "12345678901234567890", 2 ** 53, "-1", 1.5, "1.5", true];
+
+  for (const value of bad) {
+    assert.throws(() => validateAccountEntry("a", { ...patEntry, accountId: value }), { message: message("Account a field accountId") }, String(value));
+    assert.throws(() => validateAccountEntry("a", { ...patEntry, credential: app({ appId: value }) }), { message: message("Account a credential field appId") }, String(value));
+    assert.throws(() => validateAccountEntry("a", { ...patEntry, credential: app({ installationId: value }) }), { message: message("Account a credential field installationId") }, String(value));
+    assert.throws(() => validateAppConfig({ appId: value, privateKeyPath: "/k" }), { message: message("Config field appId") }, String(value));
+  }
+
+  assert.equal(validateAccountEntry("a", { ...patEntry, accountId: "007" }).accountId, 7);
+  assert.equal(validateAccountEntry("a", { ...patEntry, accountId: Number.MAX_SAFE_INTEGER }).accountId, Number.MAX_SAFE_INTEGER);
+  assert.equal(validateAppConfig({ appId: "007", privateKeyPath: "/k" }).appId, "007");
+});
+
+test("credential type must be the string app or pat, arrays included", () => {
+  const withType = (type) => () => validateAccountEntry("a", { ...patEntry, credential: { type, appId: 1, privateKeyPath: "/k", installationId: 2, tokenPath: "/t" } });
+
+  // The existing message prints the value with `${}`, so an array shows as its elements.
+  assert.throws(withType(["app"]), { message: "Account a credential type must be app or pat, got: app" });
+  assert.throws(withType(["pat"]), { message: "Account a credential type must be app or pat, got: pat" });
+});
+
+// ---------------------------------------------------------------------------------------
+// defaultAccount and unknown top-level keys are reported against the config itself.
+// ---------------------------------------------------------------------------------------
+
+test("a missing, numeric or blank defaultAccount is reported against defaultAccount", () => {
+  for (const defaultAccount of [undefined, 5, "", "   ", null, ["a"]]) {
+    assert.throws(
+      () => validateConfig(patConfig({ defaultAccount })),
+      { message: "Config field defaultAccount must be a non-empty string" },
+      String(defaultAccount)
+    );
+  }
+
+  assert.throws(() => validateConfig({ accounts: { "": patEntry }, defaultAccount: "a" }), { message: "Account name must be a non-empty string" });
+});
+
+test("unknown top-level config keys are rejected, in input order", () => {
+  assert.throws(() => validateConfig(patConfig({ exitcodes: "gh" })), { message: "Config has unknown field: exitcodes" });
+  assert.throws(
+    () => validateConfig(patConfig({ onMissingCredentials: "machine", exitcodes: "gh" })),
+    { message: "Config has unknown field: onMissingCredentials, exitcodes" }
+  );
+  assert.throws(() => validateConfig(JSON.parse('{ "defaultAccount": "a", "__proto__": 1 }')), { message: "Config has unknown field: __proto__" });
+
+  for (const key of ["onMissingCredential", "exitCodes", "secretRedaction"]) {
+    const value = { onMissingCredential: "block", exitCodes: "gh", secretRedaction: "detected" }[key];
+
+    assert.equal(validateConfig(patConfig({ [key]: value }))[key], value);
+  }
+});
