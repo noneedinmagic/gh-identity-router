@@ -145,7 +145,9 @@ export async function doctor({ config, scan = [], env = process.env, fetchImpl =
       if (!credential) {
         // No routed credential: the footer would derive from whatever acts, which doctor
         // cannot see. Never report a clean generated footer for it.
-        if (fallsBackToMachine(config, account)) {
+        if (!footerAllowed(0, identity.kind, true)) {
+          footer = "(none: kind is human)";
+        } else if (fallsBackToMachine(config, account)) {
           footer = "(unverified: the machine credential acts; run identity.sh --check to verify it matches the declaration)";
         } else {
           mismatch(`${owner} is blocked (no credential block and onMissingCredential is block); identity.sh --footer refuses`);
