@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const API_VERSION = "2022-11-28";
-const DEFAULT_API_URL = "https://api.github.com";
+export const DEFAULT_API_URL = "https://api.github.com";
 const REQUEST_TIMEOUT_MS = 10_000;
 const MIN_NODE_MAJOR = 22;
 
@@ -487,7 +487,7 @@ export function createAppJwt(appId, privateKey, now = Math.floor(Date.now() / 10
   return `${unsigned}.${signature.toString("base64url")}`;
 }
 
-async function timedFetch(fetchImpl, url, bearerToken, options = {}) {
+export async function timedFetch(fetchImpl, url, bearerToken, options = {}) {
   try {
     return await fetchImpl(url, {
       ...options,
@@ -882,7 +882,7 @@ function readPrivateKey(privateKeyPath) {
   }
 }
 
-function loadPrivateKey(privateKeyPath) {
+export function loadPrivateKey(privateKeyPath) {
   assertPrivateFile(privateKeyPath, "Private key");
 
   return readPrivateKey(privateKeyPath);
