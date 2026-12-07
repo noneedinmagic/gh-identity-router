@@ -154,6 +154,17 @@ test("footer: a blocked account with an identity is a MISMATCH, not a clean foot
   assert.match(lines[1], /^MISMATCH: blocked-org is blocked/);
 });
 
+test("footer: a blocked kind-human account is a MISMATCH, not '(none: kind is human)'", async () => {
+  const { env } = fixture();
+  const { lines, mismatches } = await doctor({
+    config: config({ "blocked-human": org({ identity: { login: "a-person", kind: "human" }, onMissingCredential: "block" }) }),
+    env
+  });
+
+  assert.equal(mismatches, 1);
+  assert.match(lines[0], /\/ \(refused: account is blocked\)$/);
+});
+
 test("credential helper: this tool's own helper and empty resets pass; any other generic helper is reported", async () => {
   const clean = fixture();
   const helper = path.join(clean.home, ".local", "bin", "git-credential-gh-identity-router");
