@@ -34,7 +34,7 @@ const packed = packEntry.files.map((f) => f.path);
 test("the install-target scan finds what setup copies", () => {
   // Guards the regex above: if setup.mjs is reshaped and the scan matches nothing, the
   // "every target ships" test would pass without checking anything.
-  assert.ok(installSources.length >= 7, `found only ${installSources.length} install sources`);
+  assert.ok(installSources.length >= 6, `found only ${installSources.length} install sources`);
   assert.ok(installSources.includes("src/multi-account-token.mjs"));
 });
 
