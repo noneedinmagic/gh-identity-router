@@ -172,6 +172,24 @@ test("credential helper: this tool's own helper and empty resets pass; any other
   assert.ok(lines.some((line) => /^WARNING: global credential\.helper has 1 entry\(ies\) besides this tool's.*\(store\)/.test(line)));
 });
 
+test("clones: a repository nested inside another repository is still scanned", async () => {
+  const { home, env } = fixture({ authors: { "example-org": { name: AUTHOR.commitName, email: AUTHOR.commitEmail } } });
+  const parent = path.join(home, "src", "parent");
+  const child = path.join(parent, "vendor", "child");
+
+  for (const [dir, url] of [[parent, "https://github.com/example-org/repo"], [child, "https://github.com/Example-Org/child"]]) {
+    fs.mkdirSync(dir, { recursive: true });
+    spawnSync("git", ["init", "-q", dir], { env });
+    spawnSync("git", ["-C", dir, "remote", "add", "origin", url], { env });
+  }
+
+  const cfg = config({ "example-org": org({ identity: { login: "example-bot", ...AUTHOR }, onMissingCredential: "machine" }) });
+  const { lines, mismatches } = await doctor({ config: cfg, scan: [path.join(home, "src")], env });
+
+  assert.equal(mismatches, 1);
+  assert.ok(lines.includes("clones: scanned 2 repo(s) under 1 dir(s)"));
+});
+
 test("clones: case, embedded username and an unwritten SSH spelling miss; written spellings do not; no URL is echoed", async () => {
   const { home, env } = fixture({ authors: { "example-org": { name: AUTHOR.commitName, email: AUTHOR.commitEmail } } });
   const scanRoot = path.join(home, "src");

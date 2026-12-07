@@ -80,17 +80,16 @@ function commitAuthor(env, url) {
 }
 
 function findRepos(dir, depth = SCAN_DEPTH) {
-  if (fs.existsSync(path.join(dir, ".git"))) {
-    return [dir];
-  }
+  const own = fs.existsSync(path.join(dir, ".git")) ? [dir] : [];
 
   if (depth === 0) {
-    return [];
+    return own;
   }
 
-  return fs.readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules")
-    .flatMap((entry) => findRepos(path.join(dir, entry.name), depth - 1));
+  // Keep descending below a repository: submodules and nested clones have their own origin.
+  return own.concat(fs.readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git")
+    .flatMap((entry) => findRepos(path.join(dir, entry.name), depth - 1)));
 }
 
 // Why an origin that matches none of the includeIf spellings misses, without repeating it.
