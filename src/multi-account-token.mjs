@@ -106,9 +106,7 @@ export function validateAppConfig(config) {
     fail("Config must be a JSON object");
   }
 
-  if (!config.appId || !String(config.appId).match(/^\d+$/)) {
-    fail("Config field appId must be a positive numeric ID");
-  }
+  requireNumericId(config.appId, "Config field appId");
 
   if (typeof config.privateKeyPath !== "string" || !config.privateKeyPath) {
     fail("Config field privateKeyPath must be a non-empty path");
@@ -138,6 +136,7 @@ export function assertPrivateFile(filePath, label) {
   }
 }
 
+const CONFIG_KEYS = ["defaultAccount", "accounts", "onMissingCredential", "exitCodes", "secretRedaction"];
 const ENTRY_KEYS = ["accountId", "targetType", "host", "credential", "identity", "onMissingCredential"];
 // Pre-v0.1 entries carried these flat on the entry; name the move instead of letting an
 // old config fail as "neither block present".
@@ -166,12 +165,16 @@ function rejectUnknownKeys(value, allowed, label) {
   }
 }
 
+// A positive safe integer, or ASCII digits that read as one: anything larger would be
+// stored as a different number, so it is rejected rather than rounded.
 function requireNumericId(value, label) {
-  if (!value || !String(value).match(/^\d+$/)) {
+  const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+
+  if (!Number.isSafeInteger(id) || id < 1) {
     fail(`${label} must be a positive numeric ID`);
   }
 
-  return Number(value);
+  return id;
 }
 
 // Exact and case-sensitive: a typo must fail at load, never quietly become a default.
@@ -196,7 +199,7 @@ function validateCredential(name, raw) {
 
   requireObject(raw, label);
 
-  if (!Object.hasOwn(CREDENTIAL_KEYS, raw.type)) {
+  if (typeof raw.type !== "string" || !Object.hasOwn(CREDENTIAL_KEYS, raw.type)) {
     fail(`${label} type must be app or pat, got: ${raw.type}`);
   }
 
@@ -301,6 +304,8 @@ export function validateConfig(config) {
     fail("Config sets appId/privateKeyPath at the top level; move them under each App account's credential block");
   }
 
+  rejectUnknownKeys(config, CONFIG_KEYS, "Config");
+
   if (!config.accounts || typeof config.accounts !== "object" || Array.isArray(config.accounts)) {
     fail("Config field accounts must be an object");
   }
@@ -314,12 +319,21 @@ export function validateConfig(config) {
       fail(`Account key must be normalized to lowercase: ${rawName}`);
     }
 
+    // JSON.parse makes "__proto__" an own key; assigning it would set the prototype instead.
+    if (name === "__proto__") {
+      fail(`Account key is not allowed: ${name}`);
+    }
+
     accounts[name] = validateAccountEntry(name, rawEntry);
+  }
+
+  if (typeof config.defaultAccount !== "string" || !config.defaultAccount.trim()) {
+    fail("Config field defaultAccount must be a non-empty string");
   }
 
   const defaultAccount = normalizeAccount(config.defaultAccount);
 
-  if (!accounts[defaultAccount]) {
+  if (!Object.hasOwn(accounts, defaultAccount)) {
     fail(`Default account is not allow-listed: ${defaultAccount}`);
   }
 
@@ -465,7 +479,7 @@ export function resolveAccount(config, selectors = {}, { allowDefault = true, re
     fail("No GitHub owner could be resolved from --repo, remote URL, or the environment");
   }
 
-  if (!config.accounts[selected]) {
+  if (!Object.hasOwn(config.accounts, selected)) {
     if (fallsBackToMachine(config, null)) {
       return { name: selected, onMissingCredential: "machine" };
     }

@@ -157,10 +157,14 @@ test("validateConfig messages are pinned verbatim", () => {
         config({ privateKeyPath: "/k" }),
         "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
       ],
+      ["unknown top-level key", config({ exitcodes: "gh" }), "Config has unknown field: exitcodes"],
+      ["unknown top-level keys", config({ typo: 1, exitcodes: "gh" }), "Config has unknown field: typo, exitcodes"],
       ["accounts missing", { defaultAccount: "a" }, "Config field accounts must be an object"],
       ["accounts array", config({ accounts: [] }), "Config field accounts must be an object"],
       ["account key empty", config({ accounts: { "": base } }), "Account name must be a non-empty string"],
-      ["defaultAccount missing", { accounts: { a: base } }, "Account name must be a non-empty string"],
+      ["defaultAccount missing", { accounts: { a: base } }, "Config field defaultAccount must be a non-empty string"],
+      ["defaultAccount not a string", config({ defaultAccount: 5 }), "Config field defaultAccount must be a non-empty string"],
+      ["defaultAccount blank", config({ defaultAccount: "  " }), "Config field defaultAccount must be a non-empty string"],
       ["account key not lowercase", config({ accounts: { Example: base } }), "Account key must be normalized to lowercase: Example"],
       // The default is trimmed and lowercased before it is looked up and printed.
       ["default not allow-listed", config({ defaultAccount: " Nope " }), "Default account is not allow-listed: nope"],
@@ -300,6 +304,7 @@ test("validateConfig reports the earlier of two faults first", () => {
         { appId: 1, defaultAccount: "a" },
         "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
       ],
+      ["unknown top-level key before accounts", { exitcodes: "gh" }, "Config has unknown field: exitcodes"],
       ["accounts type before the account name", { accounts: [] }, "Config field accounts must be an object"],
       ["key normalisation before the entry", { defaultAccount: "a", accounts: { Ex: null } }, "Account key must be normalized to lowercase: Ex"],
       ["entry before the default account", { defaultAccount: "nope", accounts: { a: null } }, "Account a must be an object"],
