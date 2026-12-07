@@ -17,7 +17,7 @@ autonomous) working here:
 - **Branch and commit conventions:** conventional branch prefixes
   (`feat/`, `fix/`, `docs/`, `chore/`); don't commit directly to `main`.
 - **License:** Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). External
-  contributions aren't accepted yet (README's Contributing section) — the CLA
-  question hasn't been settled.
+  contributions aren't accepted yet (README's Contributing section) — the maintainer is
+  first watching how the published package behaves in use.
 
 See [README.md](README.md) for what this tool does and how it's configured.

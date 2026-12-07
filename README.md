@@ -511,8 +511,8 @@ not undo `setup`; run `uninstall` first.
 
 ## Contributing
 
-External contributions aren't accepted yet — this repo is pre-release and the
-license/CLA policy is still settling. Feel free to open an issue.
+External contributions aren't accepted yet: the maintainer is first watching how the
+published package behaves in use. Feel free to open an issue.
 
 ## License
 
