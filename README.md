@@ -10,13 +10,6 @@
 > retired in favor of an optional per-entry `identity` block. A config in the old shape
 > is rejected with a message naming what to move. See [Configuration](#configuration)
 > and `config.example.json`.
->
-> **Deliberate break:** an entry with no `credential` block used to mean "use this
-> machine's own `gh`/Git credential". It now means **blocked**, unless the entry (or the
-> top level) sets `"onMissingCredential": "machine"`. Add that line to each identity-only
-> entry to keep the old behavior. If `defaultAccount` names such an entry, unmarked, every
-> `gh` call that resolves no owner is blocked, including `gh --version` and
-> `gh auth status`.
 
 Any coding-agent identity can be backed by its own GitHub App, with a distinct
 installation on each GitHub account it needs to act on. Each installation has its own
