@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -1060,4 +1061,76 @@ test("uninstall --backup with a later backup keeps the first-setup baseline", ()
   assert.equal(result.status, 0, result.stderr);
   assert.equal(fs.readFileSync(oldGh, "utf8"), "#!/bin/sh\necho old-gh\n");
   assert.equal(fs.existsSync(path.join(fixture.home, ".local", "bin", "multi-account-token")), false);
+});
+
+// The real token command, in a temp config with one owner per refusal case. A preload
+// stands in for the GitHub API (the mint is the only network call), so a configured
+// credential fails to mint with a 401.
+function refusalFixture() {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "multi-account-refusal-"));
+  const configPath = path.join(tempDir, "config.json");
+  const keyPath = path.join(tempDir, "key.pem");
+  const preload = path.join(tempDir, "preload.mjs");
+  const tokenCommand = path.join(tempDir, "token");
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+
+  fs.writeFileSync(keyPath, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
+  fs.writeFileSync(preload, "globalThis.fetch = async () => new Response('{\"message\":\"Bad credentials\"}', { status: 401, statusText: \"Unauthorized\" });\n");
+  fs.writeFileSync(configPath, JSON.stringify({
+    defaultAccount: "blocked-org",
+    onMissingCredential: "block",
+    accounts: {
+      "blocked-org": { accountId: 1, targetType: "Organization", identity: { login: "blocked-bot" } },
+      "app-org": {
+        accountId: 2,
+        targetType: "Organization",
+        credential: { type: "app", appId: 123, privateKeyPath: keyPath, installationId: 22 }
+      }
+    }
+  }), { mode: 0o600 });
+  executable(tokenCommand, `#!/usr/bin/env bash\nexec "${process.execPath}" --import "${preload}" "${path.join(toolDir, "src", "multi-account-token.mjs")}" "$@"\n`);
+
+  return { tempDir, tokenCommand, env: { ...process.env, HOME: tempDir, GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", IDENTITY_ROUTER_CONFIG: configPath, IDENTITY_ROUTER_TOKEN_COMMAND: tokenCommand } };
+}
+
+const refusalCases = [
+  { name: "blocked", owner: "blocked-org", line: "gh-identity-router: Account blocked-org has no credential block and onMissingCredential is block; add a credential block or set onMissingCredential: machine" },
+  { name: "not allow-listed", owner: "other-org", line: "gh-identity-router: GitHub account is not allow-listed: other-org" },
+  { name: "failed mint", owner: "app-org", line: "gh-identity-router: failed to mint a token for app-org: GitHub API request failed: 401 Unauthorized: {\"message\":\"Bad credentials\"}" }
+];
+
+for (const { name, owner, line } of refusalCases) {
+  test(`real Git shows the prefixed reason, then told us to quit, for a ${name} owner`, () => {
+    const { env } = refusalFixture();
+    delete env.GIT_ASKPASS;
+    delete env.SSH_ASKPASS;
+
+    const result = spawnSync("git", [
+      "-c", "credential.useHttpPath=true",
+      "-c", "credential.helper=",
+      "-c", `credential.helper=${path.join(toolDir, "bin", "git-credential-gh-identity-router")}`,
+      "credential", "fill"
+    ], { input: `protocol=https\nhost=github.com\npath=${owner}/repo.git\n\n`, encoding: "utf8", env });
+
+    assert.notEqual(result.status, 0);
+    const lines = result.stderr.split("\n");
+    assert.equal(lines[0], line);
+    assert.match(lines[1], /^fatal: credential helper '.*' told us to quit$/);
+  });
+}
+
+test("gh wrapper shows the same prefixed reason and does not run the real gh", () => {
+  const { tempDir, env } = refusalFixture();
+  const logPath = path.join(tempDir, "log");
+  const ghCommand = path.join(tempDir, "gh-real");
+
+  executable(ghCommand, `#!/usr/bin/env bash\necho ran >>"${logPath}"\n`);
+  const result = spawnSync(path.join(toolDir, "bin", "gh"), ["pr", "list", "-R", "other-org/x"], {
+    encoding: "utf8",
+    env: { ...env, IDENTITY_ROUTER_REAL_GH: ghCommand }
+  });
+
+  assert.equal(result.status, 5);
+  assert.equal(result.stderr, "gh-identity-router: GitHub account is not allow-listed: other-org\n");
+  assert.equal(fs.existsSync(logPath), false);
 });

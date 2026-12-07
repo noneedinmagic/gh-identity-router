@@ -411,9 +411,18 @@ The credential helper mints the token before printing anything. If minting fails
 owner is blocked, or the token command exits 0 but prints nothing, the helper answers only
 `quit=1`. Git then stops with "credential helper ... told us to quit" instead of asking a
 later helper or prompting for a password. The reason is on the line above it, on stderr:
-from the token command, or from the helper itself for an empty token. Every GitHub API
-request made while minting a token times out after 10 seconds rather than hanging on a
-stalled connection.
+from the token command, or from the helper itself for an empty token. Every error the
+token command prints starts with `gh-identity-router: `, so the line is recognisable
+whether it comes through Git or through the `gh` wrapper, and a failed mint names the
+owner:
+
+```text
+gh-identity-router: failed to mint a token for acme: GitHub API request failed: 401 Unauthorized: {"message":"Bad credentials"}
+fatal: credential helper '~/.local/bin/git-credential-gh-identity-router' told us to quit
+```
+
+Every GitHub API request made while minting a token times out after 10 seconds rather
+than hanging on a stalled connection.
 
 The `gh` wrapper refuses an empty token the same way: it prints an error and exits 1
 without running the real `gh`, because `gh` treats an empty `GH_TOKEN` as unset and would
