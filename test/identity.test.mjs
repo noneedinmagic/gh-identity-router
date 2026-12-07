@@ -10,6 +10,7 @@ import {
   decideStatus,
   extractCseId,
   footerAllowed,
+  gitCurrentBranch,
   guessBridgeSessionId,
   isBotShaped,
   normalizeLogin,
@@ -140,4 +141,16 @@ test("identity runs main() when launched through a symlinked directory", () => {
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /unknown argument: --bogus/);
+});
+
+test("a git call that outlives its timeout reads as a failed one", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "identity-git-stub-"));
+  const stub = path.join(dir, "git");
+
+  fs.writeFileSync(stub, "#!/bin/sh\nsleep 5\necho should-not-be-read\n", { mode: 0o755 });
+
+  const started = Date.now();
+
+  assert.equal(gitCurrentBranch({ gitBin: stub, timeoutMs: 200 }), "");
+  assert.ok(Date.now() - started < 4000, "returned without waiting for the stub to finish");
 });
