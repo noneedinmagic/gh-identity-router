@@ -3,20 +3,6 @@
 > **Pre-release (0.x).** The `bin`/`src` layout, config schema, and environment
 > variable names described here reflect this repo's *current* behavior. See open issues
 > for what's planned. APIs and schema may change without notice until 1.0.
->
-> The account entry schema changed: App/PAT settings now live in a per-entry
-> `credential` block (no top-level `appId`/`privateKeyPath`, no flat `type`,
-> `installationId`, or `tokenPath`), and the per-`$HOME` `~/.agent-identity` file is
-> retired in favor of an optional per-entry `identity` block. A config in the old shape
-> is rejected with a message naming what to move. See [Configuration](#configuration)
-> and `config.example.json`.
->
-> **Deliberate break:** an entry with no `credential` block used to mean "use this
-> machine's own `gh`/Git credential". It now means **blocked**, unless the entry (or the
-> top level) sets `"onMissingCredential": "machine"`. Add that line to each identity-only
-> entry to keep the old behavior. If `defaultAccount` names such an entry, unmarked, every
-> `gh` call that resolves no owner is blocked, including `gh --version` and
-> `gh auth status`.
 
 Any coding-agent identity can be backed by its own GitHub App, with a distinct
 installation on each GitHub account it needs to act on. Each installation has its own
@@ -498,11 +484,9 @@ midway): the prior files at every installed path, the exact
 prior values (including absent and empty Git settings) for
 `credential.https://github.com.{helper,username,useHttpPath}`, and the prior commit-author
 includes. It removes the generated fragments. `uninstall --backup DIR` with a *later*
-backup restores that backup but keeps the first-setup baseline for the next plain `uninstall`. (If you installed with the old `install.sh`,
-the first `setup` records *that* install as its baseline; to get back to the state before
-it, run `uninstall --backup` with your oldest backup under
-`~/.local/state/gh-identity-router/backups/`.) `uninstall --backup DIR` restores a specific
-backup instead (for example the one `setup` printed).
+backup restores that backup but keeps the first-setup baseline for the next plain `uninstall`.
+`uninstall --backup DIR` restores a specific backup instead (for example the one `setup`
+printed).
 
 Restore accepts only a valid manifest below the current home's managed backup root.
 It does not change

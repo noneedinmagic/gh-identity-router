@@ -7,7 +7,7 @@ commit-author routing from `identity.commitName`/`commitEmail`.**
 
 ## Motivation
 
-Today, identity resolution (comparing a declared identity against the derived
+Before this design, identity resolution (comparing a declared identity against the derived
 credential) and credential routing (selecting a token per target repository owner) are
 two separate mechanisms: identity lives in one per-`$HOME` file
 (`~/.agent-identity`), credential routing lives in the owner-keyed `accounts` map.
@@ -20,7 +20,7 @@ belong in the same config, not two separate ones.
 
 ## The shape
 
-`accounts.<owner>` gains `accountId`, `targetType`, and `host` (default `github.com`,
+`accounts.<owner>` holds `accountId`, `targetType`, and `host` (default `github.com`,
 for future GitHub Enterprise Server support — not built yet, but the field exists so
 adding it later isn't a breaking schema change), plus two independent, optional
 blocks:
@@ -80,7 +80,7 @@ Keeping a per-`$HOME` identity file as a fallback when an entry has no `identity
 block would mean any allow-listed owner with only a `credential` block silently
 inherits the home's identity — precisely the leak this design exists to close, and
 the opposite of the explicit opt-in intended here. So the retirement is a clean
-break, not a migration path: once this ships, there is no code path that reads a
+break, not a migration path: there is no code path that reads a
 per-`$HOME` identity file. An existing host migrates its declared identity into its
 account entries' `identity` blocks once, at cutover.
 
