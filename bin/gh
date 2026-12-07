@@ -31,6 +31,16 @@ for ((index = 0; index < ${#args[@]}; index += 1)); do
       fi
       break
       ;;
+    # gh's flag parser also takes the attached shorthand: -Rowner/repo and -R=owner/repo.
+    -R?*)
+      repo="${args[$index]#-R}"
+      repo="${repo#=}"
+      if [[ -z "$repo" ]]; then
+        echo "Missing value for -R" >&2
+        exit 2
+      fi
+      break
+      ;;
   esac
 done
 
