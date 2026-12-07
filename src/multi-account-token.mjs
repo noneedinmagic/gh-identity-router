@@ -1000,6 +1000,9 @@ async function printToken(config, { repositoryLabel, ...args }) {
       privateKey: loadPrivateKey(credential.privateKeyPath),
       repositories: args.repositories,
       permissions: args.permissions
+    }).catch((error) => {
+      // Name the owner: Git shows only this line, and the cause alone names neither the tool nor whom it was for.
+      throw new Error(`failed to mint a token for ${account.name}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     });
   process.stdout.write(token);
 }
@@ -1013,7 +1016,8 @@ if (isMainModule(import.meta.url)) {
   }
 
   main().catch((error) => {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    // The one place the prefix is added: bin/gh and the Git credential helper pass this stderr through.
+    process.stderr.write(`gh-identity-router: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = error.exitCode ?? 1;
   });
 }

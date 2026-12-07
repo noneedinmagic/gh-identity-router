@@ -37,6 +37,7 @@ import { spawnSync } from "node:child_process";
 import { checkNodeVersion, fallsBackToMachine, isMainModule, loadRawConfig, resolveAccount, validateConfig } from "./multi-account-token.mjs";
 
 const GH_AUTH_STATUS_TIMEOUT_MS = 10_000;
+const GIT_TIMEOUT_MS = 10_000;
 
 // --- identity-string normalization -----------------------------------------
 // The one place that knows a GitHub App login can be shaped either
@@ -81,26 +82,24 @@ export function detectRuntime(override, env = process.env) {
   return "an unknown runtime";
 }
 
-function gitConfigUserName() {
-  const result = spawnSync("git", ["config", "user.name"], { encoding: "utf8" });
-
-  return (result.stdout ?? "").trim();
-}
-
-function gitOriginUrl() {
-  const result = spawnSync("git", ["config", "--get", "remote.origin.url"], { encoding: "utf8" });
+// One place that runs git, so every call carries the timeout. A timed-out (or otherwise
+// failed) call returns "" — the same value each caller already gets for "not set".
+function git(args, { gitBin = "git", timeoutMs = GIT_TIMEOUT_MS } = {}) {
+  const result = spawnSync(gitBin, args, { encoding: "utf8", timeout: timeoutMs });
 
   return result.error || result.status !== 0 ? "" : (result.stdout ?? "").trim();
 }
 
-function gitCurrentBranch() {
-  const result = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" });
+function gitConfigUserName() {
+  return git(["config", "user.name"]);
+}
 
-  if (result.error || result.status !== 0) {
-    return "";
-  }
+function gitOriginUrl() {
+  return git(["config", "--get", "remote.origin.url"]);
+}
 
-  return (result.stdout ?? "").trim();
+export function gitCurrentBranch(options) {
+  return git(["rev-parse", "--abbrev-ref", "HEAD"], options);
 }
 
 // Always tries `gh auth status` first (the only signal that catches a swapped-but-valid
