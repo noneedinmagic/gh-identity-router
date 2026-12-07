@@ -23,7 +23,8 @@ function assertMessages(table, validate) {
   }
 }
 
-const entry = (input) => validateAccountEntry("acct", input);
+// A placeholder no GitHub login can have, so it reads as a template slot in every message.
+const entry = (input) => validateAccountEntry("<account_name>", input);
 
 // ---------------------------------------------------------------------------------------
 // Message text: one row per template (and per field interpolated into one).
@@ -46,88 +47,88 @@ test("validateAppConfig messages are pinned verbatim", () => {
 test("validateAccountEntry messages are pinned verbatim", () => {
   assertMessages(
     [
-      ["entry null", null, "Account acct must be an object"],
-      ["entry array", [], "Account acct must be an object"],
+      ["entry null", null, "Account <account_name> must be an object"],
+      ["entry array", [], "Account <account_name> must be an object"],
       // Fixed order (type, installationId, tokenPath), whatever order the input has them in.
       [
         "flat keys, input order reversed",
         { ...base, credential: undefined, tokenPath: "/t", installationId: 1, type: "pat" },
-        'Account acct sets type, installationId, tokenPath directly on the entry; move them under a "credential" block'
+        'Account <account_name> sets type, installationId, tokenPath directly on the entry; move them under a "credential" block'
       ],
-      ["flat key, one", { ...base, tokenPath: "/t" }, 'Account acct sets tokenPath directly on the entry; move them under a "credential" block'],
+      ["flat key, one", { ...base, tokenPath: "/t" }, 'Account <account_name> sets tokenPath directly on the entry; move them under a "credential" block'],
       // Input order, not sorted.
-      ["unknown keys", { ...base, zeta: 1, alpha: 2 }, "Account acct has unknown field: zeta, alpha"],
+      ["unknown keys", { ...base, zeta: 1, alpha: 2 }, "Account <account_name> has unknown field: zeta, alpha"],
       [
         "no block at all",
         { accountId: 1, targetType: "user" },
-        "Account acct needs a credential block, an identity block, or onMissingCredential"
+        "Account <account_name> needs a credential block, an identity block, or onMissingCredential"
       ],
       [
         "policy next to a credential",
         { ...base, onMissingCredential: "block" },
-        "Account acct sets onMissingCredential next to a credential block; it only applies to entries without one"
+        "Account <account_name> sets onMissingCredential next to a credential block; it only applies to entries without one"
       ],
       // targetType prints JSON.stringify of the raw value.
-      ["targetType wrong case value", { ...base, targetType: "Enterprise" }, 'Account acct targetType must be user or organization, got "Enterprise"'],
-      ["targetType missing", { accountId: 1, credential: pat }, "Account acct targetType must be user or organization, got undefined"],
-      ["targetType number", { ...base, targetType: 5 }, "Account acct targetType must be user or organization, got 5"],
-      ["targetType null", { ...base, targetType: null }, "Account acct targetType must be user or organization, got null"],
-      ["host", { ...base, host: "ghe.example.test" }, "Account acct host must be github.com; other hosts are not supported yet"],
-      ["accountId missing", { targetType: "user", credential: pat }, "Account acct field accountId must be a positive numeric ID"],
-      ["accountId zero", { ...base, accountId: 0 }, "Account acct field accountId must be a positive numeric ID"],
-      ["accountId not numeric", { ...base, accountId: "abc" }, "Account acct field accountId must be a positive numeric ID"],
-      ["credential not an object", { ...base, credential: "pat" }, "Account acct credential must be an object"],
-      ["credential array", { ...base, credential: [] }, "Account acct credential must be an object"],
+      ["targetType wrong case value", { ...base, targetType: "Enterprise" }, 'Account <account_name> targetType must be user or organization, got "Enterprise"'],
+      ["targetType missing", { accountId: 1, credential: pat }, "Account <account_name> targetType must be user or organization, got undefined"],
+      ["targetType number", { ...base, targetType: 5 }, "Account <account_name> targetType must be user or organization, got 5"],
+      ["targetType null", { ...base, targetType: null }, "Account <account_name> targetType must be user or organization, got null"],
+      ["host", { ...base, host: "ghe.example.test" }, "Account <account_name> host must be github.com; other hosts are not supported yet"],
+      ["accountId missing", { targetType: "user", credential: pat }, "Account <account_name> field accountId must be a positive numeric ID"],
+      ["accountId zero", { ...base, accountId: 0 }, "Account <account_name> field accountId must be a positive numeric ID"],
+      ["accountId not numeric", { ...base, accountId: "abc" }, "Account <account_name> field accountId must be a positive numeric ID"],
+      ["credential not an object", { ...base, credential: "pat" }, "Account <account_name> credential must be an object"],
+      ["credential array", { ...base, credential: [] }, "Account <account_name> credential must be an object"],
       // Raw value after `got:`, not JSON-quoted.
-      ["credential type unknown", { ...base, credential: { type: "ssh" } }, "Account acct credential type must be app or pat, got: ssh"],
-      ["credential type missing", { ...base, credential: {} }, "Account acct credential type must be app or pat, got: undefined"],
-      ["credential type wrong case", { ...base, credential: { type: "PAT" } }, "Account acct credential type must be app or pat, got: PAT"],
+      ["credential type unknown", { ...base, credential: { type: "ssh" } }, "Account <account_name> credential type must be app or pat, got: ssh"],
+      ["credential type missing", { ...base, credential: {} }, "Account <account_name> credential type must be app or pat, got: undefined"],
+      ["credential type wrong case", { ...base, credential: { type: "PAT" } }, "Account <account_name> credential type must be app or pat, got: PAT"],
       [
         "app credential unknown key",
         { ...base, credential: { type: "app", appId: 1, privateKeyPath: "/k", installationId: 2, tokenPath: "/x" } },
-        "Account acct credential (type app) has unknown field: tokenPath"
+        "Account <account_name> credential (type app) has unknown field: tokenPath"
       ],
       [
         "pat credential unknown keys",
         { ...base, credential: { ...pat, zeta: 1, installationId: 2 } },
-        "Account acct credential (type pat) has unknown field: zeta, installationId"
+        "Account <account_name> credential (type pat) has unknown field: zeta, installationId"
       ],
-      ["pat tokenPath missing", { ...base, credential: { type: "pat" } }, "Account acct credential field tokenPath must be a non-empty string"],
-      ["pat tokenPath empty", { ...base, credential: { type: "pat", tokenPath: "" } }, "Account acct credential field tokenPath must be a non-empty string"],
-      ["app appId missing", { ...base, credential: { type: "app" } }, "Account acct credential field appId must be a positive numeric ID"],
+      ["pat tokenPath missing", { ...base, credential: { type: "pat" } }, "Account <account_name> credential field tokenPath must be a non-empty string"],
+      ["pat tokenPath empty", { ...base, credential: { type: "pat", tokenPath: "" } }, "Account <account_name> credential field tokenPath must be a non-empty string"],
+      ["app appId missing", { ...base, credential: { type: "app" } }, "Account <account_name> credential field appId must be a positive numeric ID"],
       [
         "app privateKeyPath missing",
         { ...base, credential: { type: "app", appId: 1 } },
-        "Account acct credential field privateKeyPath must be a non-empty string"
+        "Account <account_name> credential field privateKeyPath must be a non-empty string"
       ],
       [
         "app installationId missing",
         { ...base, credential: { type: "app", appId: 1, privateKeyPath: "/k" } },
-        "Account acct credential field installationId must be a positive numeric ID"
+        "Account <account_name> credential field installationId must be a positive numeric ID"
       ],
-      ["identity not an object", { ...base, identity: "bot" }, "Account acct identity must be an object"],
-      ["identity array", { ...base, identity: [] }, "Account acct identity must be an object"],
-      ["identity unknown keys", { ...base, identity: { login: "a", zeta: 1, alpha: 2 } }, "Account acct identity has unknown field: zeta, alpha"],
+      ["identity not an object", { ...base, identity: "bot" }, "Account <account_name> identity must be an object"],
+      ["identity array", { ...base, identity: [] }, "Account <account_name> identity must be an object"],
+      ["identity unknown keys", { ...base, identity: { login: "a", zeta: 1, alpha: 2 } }, "Account <account_name> identity has unknown field: zeta, alpha"],
       // Raw value after `got:`, not JSON-quoted.
-      ["identity kind unknown", { ...base, identity: { login: "a", kind: "robot" } }, "Account acct identity kind must be agent or human, got: robot"],
-      ["identity kind wrong case", { ...base, identity: { login: "a", kind: "Agent" } }, "Account acct identity kind must be agent or human, got: Agent"],
-      ["identity kind null", { ...base, identity: { login: "a", kind: null } }, "Account acct identity kind must be agent or human, got: null"],
-      ["identity login missing", { ...base, identity: {} }, "Account acct identity field login must be a non-empty string"],
-      ["identity login empty", { ...base, identity: { login: "" } }, "Account acct identity field login must be a non-empty string"],
-      ["identity displayName", { ...base, identity: { login: "a", displayName: 5 } }, "Account acct identity field displayName must be a string"],
-      ["identity footerHost", { ...base, identity: { login: "a", footerHost: 5 } }, "Account acct identity field footerHost must be a string"],
-      ["identity commitName", { ...base, identity: { login: "a", commitName: 5 } }, "Account acct identity field commitName must be a string"],
-      ["identity commitEmail", { ...base, identity: { login: "a", commitEmail: 5 } }, "Account acct identity field commitEmail must be a string"],
+      ["identity kind unknown", { ...base, identity: { login: "a", kind: "robot" } }, "Account <account_name> identity kind must be agent or human, got: robot"],
+      ["identity kind wrong case", { ...base, identity: { login: "a", kind: "Agent" } }, "Account <account_name> identity kind must be agent or human, got: Agent"],
+      ["identity kind null", { ...base, identity: { login: "a", kind: null } }, "Account <account_name> identity kind must be agent or human, got: null"],
+      ["identity login missing", { ...base, identity: {} }, "Account <account_name> identity field login must be a non-empty string"],
+      ["identity login empty", { ...base, identity: { login: "" } }, "Account <account_name> identity field login must be a non-empty string"],
+      ["identity displayName", { ...base, identity: { login: "a", displayName: 5 } }, "Account <account_name> identity field displayName must be a string"],
+      ["identity footerHost", { ...base, identity: { login: "a", footerHost: 5 } }, "Account <account_name> identity field footerHost must be a string"],
+      ["identity commitName", { ...base, identity: { login: "a", commitName: 5 } }, "Account <account_name> identity field commitName must be a string"],
+      ["identity commitEmail", { ...base, identity: { login: "a", commitEmail: 5 } }, "Account <account_name> identity field commitEmail must be a string"],
       // requireEnum prints JSON.stringify of the raw value.
       [
         "entry onMissingCredential wrong case",
         { accountId: 1, targetType: "user", identity: { login: "a" }, onMissingCredential: "Machine" },
-        'Account acct onMissingCredential must be machine or block, got "Machine"'
+        'Account <account_name> onMissingCredential must be machine or block, got "Machine"'
       ],
       [
         "entry onMissingCredential null",
         { accountId: 1, targetType: "user", identity: { login: "a" }, onMissingCredential: null },
-        "Account acct onMissingCredential must be machine or block, got null"
+        "Account <account_name> onMissingCredential must be machine or block, got null"
       ]
     ],
     entry
@@ -202,27 +203,27 @@ test("validateAccountEntry reports the earlier of two faults first", () => {
       [
         "flat keys before unknown keys",
         { ...base, credential: undefined, type: "pat", typo: 1 },
-        'Account acct sets type directly on the entry; move them under a "credential" block'
+        'Account <account_name> sets type directly on the entry; move them under a "credential" block'
       ],
-      ["unknown keys before needs-a-block", { accountId: 1, targetType: "user", typo: 1 }, "Account acct has unknown field: typo"],
+      ["unknown keys before needs-a-block", { accountId: 1, targetType: "user", typo: 1 }, "Account <account_name> has unknown field: typo"],
       [
         "needs-a-block before targetType",
         { accountId: 1, ...badTarget },
-        "Account acct needs a credential block, an identity block, or onMissingCredential"
+        "Account <account_name> needs a credential block, an identity block, or onMissingCredential"
       ],
       [
         "policy-next-to-credential before targetType",
         { ...base, ...badTarget, onMissingCredential: "block" },
-        "Account acct sets onMissingCredential next to a credential block; it only applies to entries without one"
+        "Account <account_name> sets onMissingCredential next to a credential block; it only applies to entries without one"
       ],
-      ["targetType before host", { ...base, ...badTarget, host: "h" }, 'Account acct targetType must be user or organization, got "x"'],
-      ["host before accountId", { ...base, accountId: 0, host: "h" }, "Account acct host must be github.com; other hosts are not supported yet"],
-      ["accountId before credential", { ...base, accountId: 0, credential: {} }, "Account acct field accountId must be a positive numeric ID"],
-      ["credential before identity", { ...base, credential: {}, identity: {} }, "Account acct credential type must be app or pat, got: undefined"],
+      ["targetType before host", { ...base, ...badTarget, host: "h" }, 'Account <account_name> targetType must be user or organization, got "x"'],
+      ["host before accountId", { ...base, accountId: 0, host: "h" }, "Account <account_name> host must be github.com; other hosts are not supported yet"],
+      ["accountId before credential", { ...base, accountId: 0, credential: {} }, "Account <account_name> field accountId must be a positive numeric ID"],
+      ["credential before identity", { ...base, credential: {}, identity: {} }, "Account <account_name> credential type must be app or pat, got: undefined"],
       [
         "identity before onMissingCredential",
         { accountId: 1, targetType: "user", identity: {}, onMissingCredential: "x" },
-        "Account acct identity field login must be a non-empty string"
+        "Account <account_name> identity field login must be a non-empty string"
       ]
     ],
     entry
@@ -240,39 +241,39 @@ test("validateAccountEntry reports the earlier fault first inside a credential a
 
   assertMessages(
     [
-      ["credential: type before unknown keys", withCredential({ typo: 1, type: "ssh" }), "Account acct credential type must be app or pat, got: ssh"],
+      ["credential: type before unknown keys", withCredential({ typo: 1, type: "ssh" }), "Account <account_name> credential type must be app or pat, got: ssh"],
       [
         "credential: unknown keys before fields",
         withCredential({ typo: 1, type: "pat" }),
-        "Account acct credential (type pat) has unknown field: typo"
+        "Account <account_name> credential (type pat) has unknown field: typo"
       ],
-      ["credential: appId before privateKeyPath", withCredential({ type: "app" }), "Account acct credential field appId must be a positive numeric ID"],
+      ["credential: appId before privateKeyPath", withCredential({ type: "app" }), "Account <account_name> credential field appId must be a positive numeric ID"],
       [
         "credential: privateKeyPath before installationId",
         withCredential({ type: "app", appId: 1 }),
-        "Account acct credential field privateKeyPath must be a non-empty string"
+        "Account <account_name> credential field privateKeyPath must be a non-empty string"
       ],
       [
         "identity: unknown keys before kind",
         withIdentity({ kind: "robot", typo: 1 }),
-        "Account acct identity has unknown field: typo"
+        "Account <account_name> identity has unknown field: typo"
       ],
-      ["identity: kind before login", withIdentity({ kind: "robot" }), "Account acct identity kind must be agent or human, got: robot"],
-      ["identity: login before string fields", withIdentity({ displayName: 5 }), "Account acct identity field login must be a non-empty string"],
+      ["identity: kind before login", withIdentity({ kind: "robot" }), "Account <account_name> identity kind must be agent or human, got: robot"],
+      ["identity: login before string fields", withIdentity({ displayName: 5 }), "Account <account_name> identity field login must be a non-empty string"],
       [
         "identity: displayName before footerHost",
         withIdentity({ login: "a", footerHost: 5, displayName: 5 }),
-        "Account acct identity field displayName must be a string"
+        "Account <account_name> identity field displayName must be a string"
       ],
       [
         "identity: footerHost before commitName",
         withIdentity({ login: "a", commitName: 5, footerHost: 5 }),
-        "Account acct identity field footerHost must be a string"
+        "Account <account_name> identity field footerHost must be a string"
       ],
       [
         "identity: commitName before commitEmail",
         withIdentity({ login: "a", commitEmail: 5, commitName: 5 }),
-        "Account acct identity field commitName must be a string"
+        "Account <account_name> identity field commitName must be a string"
       ]
     ],
     entry
