@@ -124,14 +124,18 @@ than named in the allow-list error. The other value, `whole-value`, is the defau
 To find the installation IDs for an App, run discovery against a small bootstrap config
 that holds just the App pair (`{"appId": ..., "privateKeyPath": ...}`) — the only place
 the flat pair is still read, since discovery runs before any account entry exists. Nothing
-installs it: copy [`bootstrap.example.json`](bootstrap.example.json) from this repository
-and fill in your App's values:
+installs it: copy [`bootstrap.example.json`](bootstrap.example.json) from the package and
+fill in your App's values. An npm install keeps the package, scripts included, under
+`npm root -g`; from a checkout, use the repository root instead:
 
 ```bash
-cp bootstrap.example.json ~/.config/gh-identity-router/bootstrap.json
+PKG="$(npm root -g)/gh-identity-router"   # from a checkout: PKG=.
+mkdir -p ~/.config/gh-identity-router
+cp "$PKG/bootstrap.example.json" ~/.config/gh-identity-router/bootstrap.json
 chmod 600 ~/.config/gh-identity-router/bootstrap.json
+# edit appId and privateKeyPath in that file, then:
 IDENTITY_ROUTER_CONFIG=~/.config/gh-identity-router/bootstrap.json \
-  ./src/multi-account-token.mjs --discover-installations
+  "$PKG/src/multi-account-token.mjs" --discover-installations
 ```
 
 The command prints login, numeric account and installation IDs, target type,
