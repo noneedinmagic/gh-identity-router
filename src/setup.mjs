@@ -22,7 +22,8 @@ const GIT_KEYS = {
 };
 
 const USAGE = `Usage: gh-identity-router setup [--dry-run | --verify] [--node PATH]
-       gh-identity-router uninstall [--backup DIR]`;
+       gh-identity-router uninstall [--backup DIR]
+       gh-identity-router doctor [--scan DIR]...`;
 
 class UsageError extends Error {}
 
@@ -30,7 +31,7 @@ function fail(message) {
   throw new Error(message);
 }
 
-function layout(home) {
+export function layout(home) {
   const share = path.join(home, ".local", "share", "gh-identity-router");
   return {
     home,
@@ -217,7 +218,7 @@ export function checkGhOnPath(wrapper, pathVar = process.env.PATH ?? "") {
 
 // Remote URL spellings of one owner. The same fragment is included for each, so the
 // commit author does not depend on which transport a clone happens to use.
-const remotePatterns = (owner) => [
+export const remotePatterns = (owner) => [
   `https://github.com/${owner}/**`,
   `git@github.com:${owner}/**`,
   `ssh://git@github.com/${owner}/**`
@@ -687,6 +688,19 @@ function uninstall({ backup }) {
   }
 }
 
+// Report-only; a mismatch sets the exit code, never a config or git change.
+async function runDoctor(scan) {
+  const { doctor } = await import("./doctor.mjs");
+  const { lines, mismatches } = await doctor({ config: validateConfig(loadRawConfig(process.env)), scan });
+
+  for (const line of lines) {
+    console.log(line);
+  }
+  if (mismatches) {
+    process.exitCode = 1;
+  }
+}
+
 export function main(argv = process.argv.slice(2)) {
   const [command, ...rest] = argv;
   const parse = (options) => {
@@ -711,6 +725,10 @@ export function main(argv = process.argv.slice(2)) {
     return uninstall({ backup: parse({ backup: { type: "string" } }).backup });
   }
 
+  if (command === "doctor") {
+    return runDoctor(parse({ scan: { type: "string", multiple: true } }).scan ?? []);
+  }
+
   if (command === "-h" || command === "--help") {
     console.log(USAGE);
     return;
@@ -719,9 +737,9 @@ export function main(argv = process.argv.slice(2)) {
   throw new UsageError(command ? `Unknown command: ${command}` : "Missing command");
 }
 
-export function run(argv) {
+export async function run(argv) {
   try {
-    main(argv);
+    await main(argv);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     if (error instanceof UsageError) {

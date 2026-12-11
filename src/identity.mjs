@@ -207,7 +207,7 @@ export function resolveIdentityAccount(env = process.env, repo = "") {
 // different things (fall back to `os.hostname()` vs. suppress the host from the footer
 // entirely). Callers only pass an applying identity: with none, there is no footer to
 // describe and no reason to read the machine hostname.
-function footerHostOf(identity) {
+export function footerHostOf(identity) {
   return identity.footerHost === undefined ? os.hostname() : identity.footerHost;
 }
 

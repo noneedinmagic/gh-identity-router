@@ -118,8 +118,11 @@ memory, global instructions, or prompt history runs — that's a machine-level c
 separate OS user), documented as a recommendation in the README's "Identity isolation"
 section, not encoded in this schema. Config routing alone cannot close that leak path.
 
-It does not build a doctor/wizard that would verify existing clones against the
-`includeIf` commit-author routing — that's deferred to post-v0.1 work. `setup` only
-*generates* the routing fragment from `identity.commitName`/`commitEmail` (and
-`setup --verify` checks the fragment it wrote is still in place); checking each clone's
-remotes is a separate, later feature.
+Verifying the commit-author routing is split across two commands. `setup` *generates* the
+`includeIf` fragment from `identity.commitName`/`commitEmail`, and `setup --verify` checks the
+fragment it wrote is still in place. `doctor` checks the rest: that each owner's token
+identity, commit author and footer agree with its declared identity, and, for directories
+passed with `--scan`, that each clone's `origin` matches the `includeIf` patterns. It is
+report-only and does not fix anything. A clean `doctor` run does not cover clones outside the
+scanned directories (a bare run scans none), remotes other than `origin`, a repo's own
+`user.*` overrides, or `insteadOf` rewrites; the README's "Doctor" section lists these.
