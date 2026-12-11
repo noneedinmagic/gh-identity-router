@@ -31,8 +31,9 @@ Read every PR body, then write these parts in order. Leave out a part that has n
 
 1. One or two plain-language sentences: what this release changes for a user.
 2. `## Behaviour changes`: anything that makes a config, command or input that worked before
-   fail now, and what to do about it. Judge from titles and bodies, whatever the section;
-   a `!` before the title's colon always counts.
+   fail now, and what to do about it, one line each ending in `(#N)`. Judge from titles and
+   bodies, whatever the section; a `!` before the title's colon always counts. The PR keeps
+   its own line below as well.
 3. `## New`, `## Fixes`, `## Documentation`: one plain-language line per PR whose `section`
    is `new`, `fixes` or `documentation`, ending in `(#N)`. Say what the user gets, not how
    the code changed.
