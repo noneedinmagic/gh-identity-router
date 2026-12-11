@@ -591,14 +591,13 @@ test("installer resets inherited credential helpers for github.com", () => {
   assert.deepEqual(gitConfigValues(fixture.home, "credential.helper"), ["store"]);
 });
 
-test("restore rejects a backup stamped with a pre-rename manifest", () => {
-  const fixture = installerFixture("multi-account-install-prerename-reject-");
+test("restore rejects a backup with an unknown manifest", () => {
+  const fixture = installerFixture("multi-account-install-unknown-manifest-");
   const output = execFileSync(cli, ["setup"], { encoding: "utf8", env: fixture.env });
   const backupDir = backupPathFrom(output);
   const installedGh = path.join(fixture.home, ".local", "bin", "gh");
 
-  // Assembled from parts so the old name stays out of the tree (scripts/scrub-check.mjs).
-  fs.writeFileSync(path.join(backupDir, "manifest.version"), `${["gh", "multi", "account", "backup", "v1"].join("-")}\n`);
+  fs.writeFileSync(path.join(backupDir, "manifest.version"), "not-a-gh-identity-router-backup\n");
 
   const result = spawnSync(cli, ["uninstall", "--backup", backupDir], { encoding: "utf8", env: fixture.env });
 
@@ -633,32 +632,27 @@ test("installed identity.sh runs from the installed layout, not just a checkout"
   );
 });
 
-test("restoring a backup from before identity was installed removes it and still succeeds", () => {
-  const fixture = installerFixture("multi-account-install-legacy-restore-");
-  const output = execFileSync(cli, ["setup"], {
-    encoding: "utf8",
-    env: fixture.env
+for (const [missing, message] of [
+  ["files/bin-identity.absent", /missing file state for bin-identity/],
+  ["files/share-identity.absent", /missing file state for share-identity/],
+  ["include-entries.json", /missing include-entries\.json/]
+]) {
+  test(`restore rejects a backup without ${missing} before changing live state`, () => {
+    const fixture = installerFixture("multi-account-install-incomplete-");
+    const output = execFileSync(cli, ["setup"], { encoding: "utf8", env: fixture.env });
+    const backupDir = backupPathFrom(output);
+    const installedGh = path.join(fixture.home, ".local", "bin", "gh");
+    const helpers = gitConfigValues(fixture.home, "credential.https://github.com.helper");
+
+    fs.unlinkSync(path.join(backupDir, missing));
+    const result = spawnSync(cli, ["uninstall", "--backup", backupDir], { encoding: "utf8", env: fixture.env });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, message);
+    assert.equal(fs.existsSync(installedGh), true);
+    assert.deepEqual(gitConfigValues(fixture.home, "credential.https://github.com.helper"), helpers);
   });
-  const backupDir = backupPathFrom(output);
-  const installedIdentity = [
-    path.join(fixture.home, ".local", "bin", "identity.sh"),
-    path.join(fixture.home, ".local", "share", "gh-identity-router", "identity.mjs")
-  ];
-
-  // Simulate the previous installer's backup: no file state for the identity targets.
-  fs.unlinkSync(path.join(backupDir, "files", "bin-identity.absent"));
-  fs.unlinkSync(path.join(backupDir, "files", "share-identity.absent"));
-  for (const file of installedIdentity) {
-    assert.equal(fs.existsSync(file), true);
-  }
-
-  execFileSync(cli, ["uninstall", "--backup", backupDir], { env: fixture.env });
-
-  for (const file of installedIdentity) {
-    assert.equal(fs.existsSync(file), false);
-  }
-  assert.equal(fs.existsSync(path.join(fixture.home, ".local", "bin", "gh")), false);
-});
+}
 
 test("installer restores exact files and targeted Git config", () => {
   const fixture = installerFixture("multi-account-install-restore-");

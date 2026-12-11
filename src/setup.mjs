@@ -44,10 +44,6 @@ export function layout(home) {
 
 // `src` is a path inside the package; a target without one is a generated launcher that
 // bakes in the setup-time node and runs `script` (a file name under the share dir).
-// `legacyOptional` targets were added after backup format v1 shipped, so older backups
-// have no state for them and restore treats that as "was absent".
-// ponytail: a damaged new backup missing these entries also reads as absent; add a
-// per-backup target list to the manifest if that ever matters.
 function targets(l) {
   return [
     { name: "bin-gh", path: path.join(l.bin, "gh"), src: "bin/gh", mode: 0o755 },
@@ -71,13 +67,12 @@ function targets(l) {
       src: "config.example.json",
       mode: 0o644
     },
-    { name: "bin-identity", path: path.join(l.bin, "identity.sh"), script: "identity.mjs", mode: 0o755, legacyOptional: true },
+    { name: "bin-identity", path: path.join(l.bin, "identity.sh"), script: "identity.mjs", mode: 0o755 },
     {
       name: "share-identity",
       path: path.join(l.share, "identity.mjs"),
       src: "src/identity.mjs",
-      mode: 0o644,
-      legacyOptional: true
+      mode: 0o644
     }
   ];
 }
@@ -366,7 +361,7 @@ function restoreBackup(l, selected) {
     const stored = path.join(dir, "files", target.name);
     const present = exists(stored);
 
-    if (!present && !exists(`${stored}.absent`) && !target.legacyOptional) {
+    if (!present && !exists(`${stored}.absent`)) {
       fail(`Backup is missing file state for ${target.name}`);
     }
 
@@ -379,9 +374,11 @@ function restoreBackup(l, selected) {
     }
   }
 
-  // Backups from before the include feature have neither file: restore as "none".
   const includesPath = path.join(dir, "include-entries.json");
-  const includes = exists(includesPath) ? JSON.parse(fs.readFileSync(includesPath, "utf8")) : [];
+  if (!exists(includesPath)) {
+    fail("Backup is missing include-entries.json");
+  }
+  const includes = JSON.parse(fs.readFileSync(includesPath, "utf8"));
 
   for (const { stored, present, dest } of plan) {
     if (present) {
