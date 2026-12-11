@@ -41,7 +41,8 @@ function walk(dir, out = []) {
 }
 
 let violations = 0;
-for (const file of walk(ROOT)) {
+// walk() skips .claude/ (harness worktrees), but the skills in it are tracked and public.
+for (const file of [...walk(ROOT), ...walk(join(ROOT, ".claude", "skills"))]) {
   if (EXCLUDE_FILES.has(file)) continue;
   let text;
   try {
