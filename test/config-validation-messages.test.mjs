@@ -49,13 +49,12 @@ test("validateAccountEntry messages are pinned verbatim", () => {
     [
       ["entry null", null, "Account <account_name> must be an object"],
       ["entry array", [], "Account <account_name> must be an object"],
-      // Fixed order (type, installationId, tokenPath), whatever order the input has them in.
       [
-        "flat keys, input order reversed",
+        "flat credential keys on the entry",
         { ...base, credential: undefined, tokenPath: "/t", installationId: 1, type: "pat" },
-        'Account <account_name> sets type, installationId, tokenPath directly on the entry; move them under a "credential" block'
+        "Account <account_name> has unknown field: tokenPath, installationId, type"
       ],
-      ["flat key, one", { ...base, tokenPath: "/t" }, 'Account <account_name> sets tokenPath directly on the entry; move them under a "credential" block'],
+      ["flat key, one", { ...base, tokenPath: "/t" }, "Account <account_name> has unknown field: tokenPath"],
       // Input order, not sorted.
       ["unknown keys", { ...base, zeta: 1, alpha: 2 }, "Account <account_name> has unknown field: zeta, alpha"],
       [
@@ -150,12 +149,12 @@ test("validateConfig messages are pinned verbatim", () => {
       [
         "top-level appId",
         config({ appId: 1 }),
-        "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
+        "Config has unknown field: appId"
       ],
       [
         "top-level privateKeyPath",
         config({ privateKeyPath: "/k" }),
-        "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
+        "Config has unknown field: privateKeyPath"
       ],
       ["unknown top-level key", config({ exitcodes: "gh" }), "Config has unknown field: exitcodes"],
       ["unknown top-level keys", config({ typo: 1, exitcodes: "gh" }), "Config has unknown field: typo, exitcodes"],
@@ -193,7 +192,7 @@ test("validateConfig messages are pinned verbatim", () => {
 // First-error order: each row has two faults and names the one that must be reported.
 // ---------------------------------------------------------------------------------------
 
-// Order today: object, flat keys, unknown keys, "needs a block", "onMissingCredential next
+// Order today: object, unknown keys, "needs a block", "onMissingCredential next
 // to a credential block", targetType, host, accountId, credential, identity,
 // onMissingCredential. Two adjacent pairs cannot be written as a two-fault input and have
 // no row: "not an object" has no keys to carry a second fault, and "needs a block" (no
@@ -205,9 +204,9 @@ test("validateAccountEntry reports the earlier of two faults first", () => {
   assertMessages(
     [
       [
-        "flat keys before unknown keys",
+        "a flat key is reported with the other unknown keys",
         { ...base, credential: undefined, type: "pat", typo: 1 },
-        'Account <account_name> sets type directly on the entry; move them under a "credential" block'
+        "Account <account_name> has unknown field: type, typo"
       ],
       ["unknown keys before needs-a-block", { accountId: 1, targetType: "user", typo: 1 }, "Account <account_name> has unknown field: typo"],
       [
@@ -284,7 +283,7 @@ test("validateAccountEntry reports the earlier fault first inside a credential a
   );
 });
 
-// validateConfig's own checks, in order: object, top-level appId/privateKeyPath, accounts
+// validateConfig's own checks, in order: object, unknown top-level keys, accounts
 // is an object, then each account in insertion order (key normalised, then the entry),
 // default account, one key path per App, default account not a PAT beside an App account,
 // then onMissingCredential, exitCodes, secretRedaction.
@@ -302,7 +301,7 @@ test("validateConfig reports the earlier of two faults first", () => {
       [
         "top-level appId before accounts",
         { appId: 1, defaultAccount: "a" },
-        "Config sets appId/privateKeyPath at the top level; move them under each App account's credential block"
+        "Config has unknown field: appId"
       ],
       ["unknown top-level key before accounts", { exitcodes: "gh" }, "Config has unknown field: exitcodes"],
       ["accounts type before the account name", { accounts: [] }, "Config field accounts must be an object"],

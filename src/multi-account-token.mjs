@@ -138,9 +138,6 @@ export function assertPrivateFile(filePath, label) {
 
 const CONFIG_KEYS = ["defaultAccount", "accounts", "onMissingCredential", "exitCodes", "secretRedaction"];
 const ENTRY_KEYS = ["accountId", "targetType", "host", "credential", "identity", "onMissingCredential"];
-// Pre-v0.1 entries carried these flat on the entry; name the move instead of letting an
-// old config fail as "neither block present".
-const FLAT_CREDENTIAL_KEYS = ["type", "installationId", "tokenPath"];
 const CREDENTIAL_KEYS = {
   app: ["type", "appId", "privateKeyPath", "installationId"],
   pat: ["type", "tokenPath"]
@@ -251,12 +248,6 @@ function sameTargetType(githubValue, configured) {
 export function validateAccountEntry(name, rawEntry) {
   requireObject(rawEntry, `Account ${name}`);
 
-  const flat = FLAT_CREDENTIAL_KEYS.filter((key) => rawEntry[key] !== undefined);
-
-  if (flat.length) {
-    fail(`Account ${name} sets ${flat.join(", ")} directly on the entry; move them under a "credential" block`);
-  }
-
   rejectUnknownKeys(rawEntry, ENTRY_KEYS, `Account ${name}`);
 
   const hasPolicy = rawEntry.onMissingCredential !== undefined;
@@ -298,10 +289,6 @@ export function validateAccountEntry(name, rawEntry) {
 export function validateConfig(config) {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
     fail("Config must be a JSON object");
-  }
-
-  if (config.appId !== undefined || config.privateKeyPath !== undefined) {
-    fail("Config sets appId/privateKeyPath at the top level; move them under each App account's credential block");
   }
 
   rejectUnknownKeys(config, CONFIG_KEYS, "Config");
