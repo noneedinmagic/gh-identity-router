@@ -53,10 +53,9 @@ router supplies no credential.
 
 ## Consequences
 
-- **Deliberate break.** An identity-only entry with no `onMissingCredential` used to mean
-  "use the machine credential" and now means `block`. Setting
-  `"onMissingCredential": "machine"` restores the old behaviour. If `defaultAccount` names
-  such an entry, every `gh` call with no owner is blocked, including `gh --version` and
+- **An identity-only entry needs an explicit opt-in.** It means `block` unless the entry
+  or the top level sets `"onMissingCredential": "machine"`. If `defaultAccount` names a
+  blocked entry, every `gh` call with no owner is blocked, including `gh --version` and
   `gh auth status`.
 - **A top-level `machine` gives up the allow-list for unlisted owners.** A typo'd owner
   or `--account` then quietly uses the machine credential instead of failing.
