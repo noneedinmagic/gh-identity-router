@@ -81,8 +81,7 @@ block would mean any allow-listed owner with only a `credential` block silently
 inherits the home's identity — precisely the leak this design exists to close, and
 the opposite of the explicit opt-in intended here. So the retirement is a clean
 break, not a migration path: there is no code path that reads a
-per-`$HOME` identity file. An existing host migrates its declared identity into its
-account entries' `identity` blocks once, at cutover.
+per-`$HOME` identity file.
 
 The identity comparison and footer-rendering logic lives in `src/identity.mjs` (a
 sibling of `src/multi-account-token.mjs`, not a merge into it), with `bin/identity.sh` a
