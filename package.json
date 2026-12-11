@@ -1,6 +1,6 @@
 {
   "name": "gh-identity-router",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Multi-account GitHub App/PAT credential routing by target repository owner, shared by any coding-agent identity that needs to act as a different login per organization",
   "type": "module",
   "bin": {
