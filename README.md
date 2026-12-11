@@ -302,8 +302,7 @@ It also installs `identity.sh` into `~/.local/bin` and its Node implementation,
 `identity.mjs`, into `~/.local/share/gh-identity-router/`, so `identity.sh --footer`
 works without a checkout. Like `multi-account-token`, the installed `identity.sh` is a
 generated launcher with the same Node.js baked in, not a copy of the checkout's shim, so
-it works with no `node` on `PATH`. A backup taken by an earlier installer has no record
-of those two files; restoring it treats them as absent and removes them.
+it works with no `node` on `PATH`.
 
 It installs the credential helper as `~/.local/bin/git-credential-gh-identity-router`
 and registers it by absolute path, so Git finds it without `~/.local/bin` on `PATH`. It
