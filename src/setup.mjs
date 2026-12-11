@@ -41,7 +41,8 @@ function layout(home) {
   };
 }
 
-// `src` is a path inside the package; a target without one is generated (the launcher).
+// `src` is a path inside the package; a target without one is a generated launcher that
+// bakes in the setup-time node and runs `script` (a file name under the share dir).
 // `legacyOptional` targets were added after backup format v1 shipped, so older backups
 // have no state for them and restore treats that as "was absent".
 // ponytail: a damaged new backup missing these entries also reads as absent; add a
@@ -49,7 +50,7 @@ function layout(home) {
 function targets(l) {
   return [
     { name: "bin-gh", path: path.join(l.bin, "gh"), src: "bin/gh", mode: 0o755 },
-    { name: "bin-token", path: path.join(l.bin, "multi-account-token"), mode: 0o755 },
+    { name: "bin-token", path: path.join(l.bin, "multi-account-token"), script: "multi-account-token.mjs", mode: 0o755 },
     {
       name: "bin-credential",
       path: path.join(l.bin, "git-credential-gh-identity-router"),
@@ -69,7 +70,7 @@ function targets(l) {
       src: "config.example.json",
       mode: 0o644
     },
-    { name: "bin-identity", path: path.join(l.bin, "identity.sh"), src: "bin/identity.sh", mode: 0o755, legacyOptional: true },
+    { name: "bin-identity", path: path.join(l.bin, "identity.sh"), script: "identity.mjs", mode: 0o755, legacyOptional: true },
     {
       name: "share-identity",
       path: path.join(l.share, "identity.mjs"),
@@ -538,11 +539,12 @@ function setup({ dryRun, verify, node }) {
       wrotePointer = true;
     }
     for (const target of targets(l)) {
-      if (target.src) {
-        installFile(target.path, target.mode, { from: path.join(PKG_DIR, target.src) });
-      }
+      installFile(
+        target.path,
+        target.mode,
+        target.src ? { from: path.join(PKG_DIR, target.src) } : { text: launcherText(nodePath, path.join(l.share, target.script)) }
+      );
     }
-    installFile(launcher, 0o755, { text: launcherText(nodePath, path.join(l.share, "multi-account-token.mjs")) });
 
     const helper = path.join(l.bin, "git-credential-gh-identity-router");
 
@@ -613,7 +615,9 @@ function verifyInstall({ l, launcher, configPath, verifyCommand, includes }) {
 
     return missing.length ? `missing ${missing.join(", ")}` : null;
   });
-  check("node baked into multi-account-token", () => checkNode(bakedNode(launcher)));
+  for (const [name, file] of [["multi-account-token", launcher], ["identity.sh", path.join(l.bin, "identity.sh")]]) {
+    check(`node baked into ${name}`, () => checkNode(bakedNode(file)));
+  }
   check("gh on PATH is the installed wrapper", () => checkGhOnPath(path.join(l.bin, "gh")));
   check("git credential settings", () => {
     const helper = path.join(l.bin, "git-credential-gh-identity-router");
