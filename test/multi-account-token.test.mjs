@@ -561,14 +561,14 @@ test("validateAccountEntry rejects an unknown or mismatched credential type, nam
   );
 });
 
-test("validateAccountEntry names the move for a pre-v0.1 flat entry rather than reporting no blocks", () => {
+test("flat credential keys are rejected as unknown fields, by name", () => {
   assert.throws(
     () => validateAccountEntry("example-org", { type: "pat", accountId: 3, targetType: "organization", tokenPath: "/x" }),
-    /sets type, tokenPath directly on the entry; move them under a "credential" block/
+    /has unknown field: type, tokenPath/
   );
   assert.throws(
     () => validateConfig({ ...rawConfig, appId: 123, privateKeyPath: "/k" }),
-    /top level; move them under each App account's credential block/
+    { message: "Config has unknown field: appId, privateKeyPath" }
   );
 });
 
