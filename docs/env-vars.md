@@ -27,9 +27,8 @@ to name the runtime and build the PR footer's session lines.
 | `CODEX_SANDBOX` | `src/identity.mjs` | Same as `CODEX_CLI`: non-empty identifies the runtime as Codex CLI. |
 | `CLAUDE_CODE_SESSION_ID` | `src/identity.mjs` | The session id printed in the footer's `Session ID` line, so the chat can be resumed. |
 | `CLAUDE_CODE_BRIDGE_SESSION_ID` | `src/identity.mjs` | Set only while a Remote Control connection is active; becomes the footer's `RC:` link. |
-| `CLAUDE_CODE_CHILD_SESSION` | `src/identity.mjs` | One of three signals that this is a nested/bridged session, which switches the footer to a best-effort guess. |
-| `CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID` | `src/identity.mjs` | Second of the same three bridged-session signals. |
-| `CLAUDE_CODE_BRIDGE_OWNER_ORG_UUID` | `src/identity.mjs` | Third of the same three bridged-session signals. |
+| `CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID` | `src/identity.mjs` | One of two signals that this is a bridged session, which switches the footer to a best-effort guess. |
+| `CLAUDE_CODE_BRIDGE_OWNER_ORG_UUID` | `src/identity.mjs` | The other bridged-session signal. |
 
 ## Deliberately never read
 
