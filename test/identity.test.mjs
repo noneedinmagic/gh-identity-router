@@ -91,10 +91,14 @@ test("rcFragment: no bridge signal at all renders nothing", () => {
   assert.equal(rcFragment({}, {}), "");
 });
 
+test("rcFragment: an ordinary session, where Claude Code sets only its child-session flag, renders nothing", () => {
+  assert.equal(rcFragment({ CLAUDE_CODE_CHILD_SESSION: "1" }, { branch: "main", pwd: "/home/x/plainrepo" }), "");
+});
+
 test("rcFragment: a bridged signal with a guessable worktree name is marked guessed/unverified", () => {
   assert.equal(
     rcFragment(
-      { CLAUDE_CODE_CHILD_SESSION: "1" },
+      { CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID: "owner" },
       { branch: "", pwd: "/home/x/.claude/worktrees/bridge-cse_ABC123" }
     ),
     "<br>\nRC (**guessed**, **unverified**): https://claude.ai/code/session_ABC123"
@@ -103,7 +107,7 @@ test("rcFragment: a bridged signal with a guessable worktree name is marked gues
 
 test("rcFragment: a bridged signal with no guessable name says so plainly", () => {
   assert.equal(
-    rcFragment({ CLAUDE_CODE_CHILD_SESSION: "1" }, { branch: "", pwd: "/home/x/plainrepo" }),
+    rcFragment({ CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID: "owner" }, { branch: "", pwd: "/home/x/plainrepo" }),
     "<br>\nRC: bridged session, no URL available"
   );
 });
