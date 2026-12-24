@@ -533,9 +533,9 @@ export function main(argv = process.argv.slice(2), env = process.env) {
 
   const ghBin = env.AGENT_IDENTITY_GH_BIN || "gh";
   const state = resolve({ runtimeOverride: options.runtime, env, ghBin, repo: options.repo });
-  // Prefer the shell's logical $PWD (what bash's own guess_bridge_session_id read) over
-  // the physical cwd, since a worktree path can be reached through a symlink whose
-  // name carries the cse_ id that the resolved physical path does not.
+  // Prefer the shell's logical $PWD over the physical cwd, since a worktree path can be
+  // reached through a symlink whose name carries the cse_ id that the resolved physical
+  // path does not.
   const ctx = { branch: gitCurrentBranch(), pwd: env.PWD || process.cwd() };
 
   if (mode === "block") {

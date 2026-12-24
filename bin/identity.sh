@@ -1,7 +1,7 @@
 #!/bin/sh
 # Thin shim: all identity-comparison and footer-rendering logic lives in
-# src/identity.mjs now (ported from this script's earlier bash implementation). This
-# file only resolves the Node script's path and delegates argv/exit code to it.
+# src/identity.mjs. This file only resolves the Node script's path and delegates
+# argv/exit code to it.
 #
 # Two layouts: a checkout (bin/identity.sh + src/identity.mjs) and the installed one
 # (~/.local/bin/identity.sh + ~/.local/share/gh-identity-router/identity.mjs, which sits
