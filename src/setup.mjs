@@ -97,7 +97,7 @@ const exists = (p) => {
   }
 };
 
-// Keeps symlinks as symlinks and file modes, like the `cp -a` this replaces.
+// Keeps symlinks as symlinks and file modes, like `cp -a`.
 function copyEntry(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.rmSync(to, { force: true });

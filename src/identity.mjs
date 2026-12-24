@@ -328,20 +328,18 @@ export function guessBridgeSessionId(branch, pwd) {
 // Control connection and already in the `session_...` form the claude.ai/code URL takes
 // — the documented, non-inherited signal for "is this session RC-driven right now".
 //
-// When that's unset, a generic bridge/child signal ($CLAUDE_CODE_CHILD_SESSION or either
-// $CLAUDE_CODE_BRIDGE_OWNER_*_UUID) still means this is *some* kind of nested/bridged
-// session — these get blanket-inherited by any child of an already-bridged session, so
-// they're deliberately worded "bridged", never "Remote Control", and never turned into a
-// confident link. In that case, try the best-effort worktree-name guess; otherwise say
-// so plainly rather than going silent.
+// When that's unset, either $CLAUDE_CODE_BRIDGE_OWNER_*_UUID still means this is *some*
+// kind of bridged session — these get blanket-inherited by any child of an already-bridged
+// session, so they're deliberately worded "bridged", never "Remote Control", and never
+// turned into a confident link. In that case, try the best-effort worktree-name guess;
+// otherwise say so plainly rather than going silent. Claude Code's child-session flag is
+// not a signal: it is set for every command Claude Code runs, bridged or not.
 export function rcFragment(env = process.env, ctx = {}) {
   if (env.CLAUDE_CODE_BRIDGE_SESSION_ID) {
     return `<br>\nRC: https://claude.ai/code/${env.CLAUDE_CODE_BRIDGE_SESSION_ID}`;
   }
 
-  const bridgeSignal = env.CLAUDE_CODE_CHILD_SESSION
-    || env.CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID
-    || env.CLAUDE_CODE_BRIDGE_OWNER_ORG_UUID;
+  const bridgeSignal = env.CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID || env.CLAUDE_CODE_BRIDGE_OWNER_ORG_UUID;
 
   if (!bridgeSignal) {
     return "";
@@ -439,12 +437,12 @@ function runSelfCheck() {
 
   check(
     "rc_fragment: bridged signal, guessable worktree name -> guessed link",
-    rcFragment({ CLAUDE_CODE_CHILD_SESSION: "1" }, { branch: "", pwd: "/home/x/.claude/worktrees/bridge-cse_ABC123" }),
+    rcFragment({ CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID: "owner" }, { branch: "", pwd: "/home/x/.claude/worktrees/bridge-cse_ABC123" }),
     "<br>\nRC (**guessed**, **unverified**): https://claude.ai/code/session_ABC123"
   );
   check(
     "rc_fragment: bridged signal, no guessable name -> fallback text",
-    rcFragment({ CLAUDE_CODE_CHILD_SESSION: "1" }, { branch: "", pwd: "/home/x/plainrepo" }),
+    rcFragment({ CLAUDE_CODE_BRIDGE_OWNER_ACCOUNT_UUID: "owner" }, { branch: "", pwd: "/home/x/plainrepo" }),
     "<br>\nRC: bridged session, no URL available"
   );
 
@@ -535,9 +533,9 @@ export function main(argv = process.argv.slice(2), env = process.env) {
 
   const ghBin = env.AGENT_IDENTITY_GH_BIN || "gh";
   const state = resolve({ runtimeOverride: options.runtime, env, ghBin, repo: options.repo });
-  // Prefer the shell's logical $PWD (what bash's own guess_bridge_session_id read) over
-  // the physical cwd, since a worktree path can be reached through a symlink whose
-  // name carries the cse_ id that the resolved physical path does not.
+  // Prefer the shell's logical $PWD over the physical cwd, since a worktree path can be
+  // reached through a symlink whose name carries the cse_ id that the resolved physical
+  // path does not.
   const ctx = { branch: gitCurrentBranch(), pwd: env.PWD || process.cwd() };
 
   if (mode === "block") {

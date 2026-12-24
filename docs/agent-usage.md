@@ -52,6 +52,8 @@ the config, call the real `gh` directly (`IDENTITY_ROUTER_REAL_GH`, `/usr/bin/gh
 
 ### Never
 
-- Run `gh auth login`, or create a personal access token.
-- Switch a remote to SSH (`git remote set-url origin git@github.com:…`). A blocked `git push`
+- Run `gh auth login`, or create a personal access token: both add a credential the router
+  did not choose.
+- Switch a remote to SSH (`git remote set-url origin git@github.com:…`): SSH skips the
+  credential helper, so whatever key the machine has would act instead. A blocked `git push`
   says "credential helper … told us to quit", with the reason on the line above: report it.

@@ -2,6 +2,7 @@
 # review on anything that resolves, signs, or mints a token, plus the
 # installer/setup path and repo policy itself. package.json and test/ define what
 # the required `test` check runs, so they get the same review as the code it gates.
+# AGENTS.md and CLAUDE.md steer every agent session that works here.
 # Mirrors .github/ai-policy.yml's risk.human_required_paths.
 /src/           @noneedinmagic
 /bin/           @noneedinmagic
@@ -9,3 +10,5 @@
 /.github/       @noneedinmagic
 /package.json   @noneedinmagic
 /test/          @noneedinmagic
+/AGENTS.md      @noneedinmagic
+/CLAUDE.md      @noneedinmagic
