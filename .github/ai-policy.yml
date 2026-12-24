@@ -75,8 +75,8 @@ backends:
 risk:
   # This tool mints and handles live GitHub credentials — everything that resolves,
   # signs, or mints a token, plus the installer/setup path, needs a human's eyes.
-  # package.json and test/** define what the required `test` check runs. AGENTS.md and
-  # CLAUDE.md steer every agent session that works here.
+  # package.json and test/** define what the required `test` check runs. AGENTS.md,
+  # CLAUDE.md and .claude/ (skills) steer the agent sessions that work here.
   human_required_paths:
     - src/**
     - bin/**
@@ -86,6 +86,7 @@ risk:
     - test/**
     - AGENTS.md
     - CLAUDE.md
+    - .claude/**
   max_files_changed: 25
   max_lines_added: 600
   max_lines_deleted: 400
