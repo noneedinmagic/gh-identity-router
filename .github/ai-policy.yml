@@ -1,6 +1,6 @@
 # AI orchestration policy — copy to <consumer-repo>/.github/ai-policy.yml
 # Schema: schemas/ai-policy.schema.json in noneedinmagic/awe.
-# The orchestrator always reads this file from the BASE branch of a PR, so a PR
+# The orchestrator always reads this file from the repo's DEFAULT branch, so a PR
 # can never change the policy it is judged by. Any PR touching .github/** is
 # human-required regardless of what this file says — a review is requested and
 # risk is flagged high, but (by design) that no longer
@@ -73,20 +73,8 @@ backends:
   fixer: [claude-code-action]
 
 risk:
-  # This tool mints and handles live GitHub credentials — everything that resolves,
-  # signs, or mints a token, plus the installer/setup path, needs a human's eyes.
-  # package.json and test/** define what the required `test` check runs. AGENTS.md,
-  # CLAUDE.md and .claude/ (skills) steer the agent sessions that work here.
-  human_required_paths:
-    - src/**
-    - bin/**
-    - scripts/**
-    - .github/**
-    - package.json
-    - test/**
-    - AGENTS.md
-    - CLAUDE.md
-    - .claude/**
+  # Human-required paths are listed in .github/CODEOWNERS, with the reason for them: the
+  # orchestrator reads it, so there is no `human_required_paths` list here.
   max_files_changed: 25
   max_lines_added: 600
   max_lines_deleted: 400
