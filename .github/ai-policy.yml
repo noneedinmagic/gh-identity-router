@@ -36,10 +36,9 @@ manual_optin:
   label: "ai:managed"
 
 reviewers:
-  # Ordered reviewer identities. With the local-agent backend the reviewer is
-  # chosen cross-vendor per PR: first actor whose vendor differs from the PR
-  # author's vendor; unknown/human authors get the first entry.
-  actors: ["normandy-garrus[bot]", "normandy-tali[bot]"]
+  # One neutral reviewer for every PR; it runs the vendor opposite the author's. Tali and
+  # Garrus are authors only but stay in `vendors`, which that choice needs.
+  actors: ["geth-sentinel[bot]"]
   # Vendor families for that rule. Required when backends.reviewer includes
   # local-agent (as below) — no fleet-specific default exists to fall back to.
   # Also feeds claude-fix's allowed_bots input automatically.
