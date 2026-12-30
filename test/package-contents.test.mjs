@@ -58,7 +58,7 @@ test("the other files the package promises are in the tarball", () => {
 });
 
 test("working files stay out of the tarball", () => {
-  const prefixes = ["test/", ".github/", "scripts/", "docs/adr/", "docs/design/"];
+  const prefixes = ["test/", ".github/", "scripts/", "docs/adr/", "docs/design/", ".claude/"];
   const files = ["AGENTS.md", "CLAUDE.md", "CONTEXT.md"];
   const leaked = packed.filter((p) => files.includes(p) || prefixes.some((prefix) => p.startsWith(prefix)));
   assert.deepEqual(leaked, []);
